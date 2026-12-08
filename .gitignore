@@ -1,0 +1,28 @@
+# Python and tooling
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+*.egg-info/
+build/
+dist/
+
+# Raw SEC responses (disk cache). Never committed; rebuild with `make data`.
+cache/sec/
+# LLM response cache lives in cache/llm/ and is committed only from real runs.
+cache/tmp/
+
+# User CRM exports stay local. Never commit them.
+data/private/
+data/user/
+*.crm.csv
+*_crm_export*.csv
+Opportunity*.csv
+Task*.csv
+
+# OS and editor noise
+.DS_Store
+.idea/
+.vscode/
