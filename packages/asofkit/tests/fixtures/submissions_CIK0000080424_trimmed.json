@@ -1,0 +1,244 @@
+{
+ "cik": "0000080424",
+ "entityType": "operating",
+ "sic": "2840",
+ "sicDescription": "Soap, Detergents, Cleang Preparations, Perfumes, Cosmetics",
+ "name": "PROCTER & GAMBLE Co",
+ "tickers": [
+  "PG"
+ ],
+ "exchanges": [
+  "NYSE"
+ ],
+ "lei": null,
+ "category": "Large accelerated filer",
+ "fiscalYearEnd": "0630",
+ "stateOfIncorporation": "OH",
+ "addresses": {
+  "mailing": {
+   "street1": "ONE PROCTER & GAMBLE PLAZA",
+   "street2": null,
+   "city": "CINCINNATI",
+   "stateOrCountry": "OH",
+   "zipCode": "45202",
+   "stateOrCountryDescription": "OH",
+   "isForeignLocation": 0,
+   "foreignStateTerritory": null,
+   "country": null,
+   "countryCode": null
+  },
+  "business": {
+   "street1": "ONE PROCTER & GAMBLE PLAZA",
+   "street2": null,
+   "city": "CINCINNATI",
+   "stateOrCountry": "OH",
+   "zipCode": "45202",
+   "stateOrCountryDescription": "OH",
+   "isForeignLocation": null,
+   "foreignStateTerritory": null,
+   "country": null,
+   "countryCode": null
+  }
+ },
+ "formerNames": [],
+ "filings": {
+  "recent": {
+   "accessionNumber": [
+    "0000080424-26-000275",
+    "0000080424-26-000256",
+    "0000080424-26-000250",
+    "0000080424-26-000011",
+    "0000080424-25-000287",
+    "0000080424-25-000240",
+    "0000080424-25-000235",
+    "0000080424-25-000076",
+    "0001127602-22-022431"
+   ],
+   "filingDate": [
+    "2026-11-12",
+    "2026-10-22",
+    "2026-10-22",
+    "2026-01-23",
+    "2025-12-15",
+    "2025-10-24",
+    "2025-10-16",
+    "2025-08-04",
+    "2022-09-15"
+   ],
+   "reportDate": [
+    "2026-11-12",
+    "2026-09-30",
+    "2026-10-22",
+    "2025-12-31",
+    "2025-12-15",
+    "2025-10-24",
+    "2025-10-16",
+    "2025-06-30",
+    "2022-09-13"
+   ],
+   "acceptanceDateTime": [
+    "2026-11-12T22:11:07.000Z",
+    "2026-10-22T20:10:33.000Z",
+    "2026-10-22T11:02:49.000Z",
+    "2026-01-23T02:51:22.000Z",
+    "2025-12-15T14:15:22.000Z",
+    "2025-10-24T11:04:27.000Z",
+    "2025-10-16T20:25:14.000Z",
+    "2025-08-04T20:20:16.000Z",
+    "2022-09-15T14:15:53.000Z"
+   ],
+   "act": [
+    "",
+    "34",
+    "34",
+    "34",
+    "34",
+    "34",
+    "34",
+    "34",
+    ""
+   ],
+   "form": [
+    "4",
+    "10-Q",
+    "8-K",
+    "10-Q",
+    "8-K",
+    "8-K",
+    "8-K",
+    "10-K",
+    "4"
+   ],
+   "fileNumber": [
+    "",
+    "001-00434",
+    "001-00434",
+    "001-00434",
+    "001-00434",
+    "001-00434",
+    "001-00434",
+    "001-00434",
+    ""
+   ],
+   "filmNumber": [
+    "",
+    "261478984",
+    "261477189",
+    "26553194",
+    "251570188",
+    "251414269",
+    "251397939",
+    "251180548",
+    ""
+   ],
+   "items": [
+    "",
+    "",
+    "2.02,9.01",
+    "",
+    "5.02",
+    "2.02,9.01",
+    "5.02,5.07,9.01",
+    "",
+    ""
+   ],
+   "core_type": [
+    "4",
+    "XBRL",
+    "XBRL",
+    "XBRL",
+    "XBRL",
+    "XBRL",
+    "XBRL",
+    "XBRL",
+    "4"
+   ],
+   "size": [
+    6171,
+    6152459,
+    679668,
+    6962482,
+    358822,
+    652781,
+    602375,
+    15224910,
+    4660
+   ],
+   "isXBRL": [
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0
+   ],
+   "isInlineXBRL": [
+    0,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    1,
+    0
+   ],
+   "isXBRLNumeric": [
+    0,
+    1,
+    0,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ],
+   "primaryDocument": [
+    "xslF345X06/form4.xml",
+    "pg-20260930.htm",
+    "pg-20261022.htm",
+    "pg-20251231.htm",
+    "pg-20251215.htm",
+    "pg-20251024.htm",
+    "pg-20251016.htm",
+    "pg-20250630.htm",
+    "xslF345X03/form4.xml"
+   ],
+   "primaryDocDescription": [
+    "PRIMARY DOCUMENT",
+    "FY2627 Q1 JAS 10-Q",
+    "FY2627 Q1 JAS 8-K",
+    "FY2526 Q2 OND 10-Q",
+    "8-K",
+    "FY2526 Q1 JAS 8-K",
+    "8-K",
+    "FY2425 10-K",
+    "PRIMARY DOCUMENT"
+   ]
+  },
+  "files": [
+   {
+    "name": "CIK0000080424-submissions-001.json",
+    "filingCount": 2009,
+    "filingFrom": "2015-02-19",
+    "filingTo": "2022-08-29"
+   },
+   {
+    "name": "CIK0000080424-submissions-002.json",
+    "filingCount": 2001,
+    "filingFrom": "2006-09-13",
+    "filingTo": "2015-02-13"
+   },
+   {
+    "name": "CIK0000080424-submissions-003.json",
+    "filingCount": 1095,
+    "filingFrom": "1994-02-09",
+    "filingTo": "2006-09-05"
+   }
+  ]
+ }
+}

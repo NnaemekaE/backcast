@@ -1,0 +1,97 @@
+{
+ "cik": "0000077476",
+ "entityType": "operating",
+ "sic": "2080",
+ "sicDescription": "Beverages",
+ "name": "PEPSICO INC",
+ "tickers": [
+  "PEP"
+ ],
+ "exchanges": [
+  "Nasdaq"
+ ],
+ "lei": null,
+ "category": "Large accelerated filer",
+ "fiscalYearEnd": "1226",
+ "stateOfIncorporation": "NC",
+ "addresses": {
+  "mailing": {
+   "street1": "700 ANDERSON HILL ROAD",
+   "street2": null,
+   "city": "PURCHASE",
+   "stateOrCountry": "NY",
+   "zipCode": "10577-1444",
+   "stateOrCountryDescription": "NY",
+   "isForeignLocation": 0,
+   "foreignStateTerritory": null,
+   "country": null,
+   "countryCode": null
+  },
+  "business": {
+   "street1": "700 ANDERSON HILL RD",
+   "street2": null,
+   "city": "PURCHASE",
+   "stateOrCountry": "NY",
+   "zipCode": "10577",
+   "stateOrCountryDescription": "NY",
+   "isForeignLocation": null,
+   "foreignStateTerritory": null,
+   "country": null,
+   "countryCode": null
+  }
+ },
+ "formerNames": [],
+ "filings": {
+  "recent": {
+   "accessionNumber": [
+    "0000077476-23-000009"
+   ],
+   "filingDate": [
+    "2023-02-09"
+   ],
+   "reportDate": [
+    "2023-02-09"
+   ],
+   "acceptanceDateTime": [
+    "2023-02-08T23:10:52.000Z"
+   ],
+   "act": [
+    "34"
+   ],
+   "form": [
+    "8-K"
+   ],
+   "fileNumber": [
+    "001-01183"
+   ],
+   "filmNumber": [
+    "23600344"
+   ],
+   "items": [
+    "2.02,9.01"
+   ],
+   "core_type": [
+    "XBRL"
+   ],
+   "size": [
+    2570964
+   ],
+   "isXBRL": [
+    1
+   ],
+   "isInlineXBRL": [
+    1
+   ],
+   "isXBRLNumeric": [
+    null
+   ],
+   "primaryDocument": [
+    "pep-20230209.htm"
+   ],
+   "primaryDocDescription": [
+    "8-K"
+   ]
+  },
+  "files": []
+ }
+}
