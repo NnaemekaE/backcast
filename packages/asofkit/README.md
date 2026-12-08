@@ -47,6 +47,19 @@ of `{name, from, to}`. `entity_id` is `cik:` plus the 10-digit CIK for SEC filer
   `include_unsafe=True`. The `entities` table is current identity at retrieval time and must
   not be fed to a policy as if it were known in the past.
 - **Every row carries a source URL** (the sec.gov filing index page for SEC rows).
+- **Events come from original 8-K filings.** 8-K/A amendments stay in the filing index but
+  are not turned into events, so an amended event is not counted twice.
+
+## Notes for downstream repositories
+
+- Add `cache/` to `.gitignore`. The client caches raw responses under `./cache/sec` unless
+  `cache_dir` or `ASOFKIT_CACHE_DIR` says otherwise, and raw SEC responses are never
+  committed.
+- Set `ASOFKIT_OFFLINE=1` in CI so any uncached request fails instead of reaching the SEC.
+- `data.sec.gov` accepts the generic User-Agent. `www.sec.gov` (filing documents, the ticker
+  file) answers 403 to it; set `SEC_USER_AGENT` to a name and contact of your own to fetch
+  from there. The client raises `SecAccessError` in that case.
+- Pass `app_name` to `EdgarClient` so the default User-Agent names your tool.
 
 ## API
 
