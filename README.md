@@ -34,6 +34,30 @@ terms, or methods).
 ## Results
 
 <!-- results:start -->
+### Public data inventory (MEASURED)
+
+Counts of committed SEC-derived rows. These describe the data, not any model.
+
+| Item | Value |
+|---|---|
+| Companies | 30 |
+| Companies per sector | consumer_staples 4, industrial_machinery 5, insurance 3, pharma_medtech 4, retail 3, semiconductors 5, telecom_media 3, transport_logistics 3 |
+| 8-K filings, filed 2023-01-01 to 2025-12-31 | 1096 |
+| 8-K item rows (events table) | 2251 |
+| 8-K filings with Item 5.02 | 221 |
+| Companies with at least one Item 5.02 filing | 30 of 30 |
+| XBRL fact rows (six concepts, periods ending 2022 to 2025) | 7091 |
+| ... capex: rows, companies with any row | 947, 28 |
+| ... cash: rows, companies with any row | 1617, 30 |
+| ... operating_income: rows, companies with any row | 1120, 23 |
+| ... revenue: rows, companies with any row | 1583, 30 |
+| ... rnd: rows, companies with any row | 635, 17 |
+| ... sga: rows, companies with any row | 1189, 24 |
+| Filings whose known_at moved past acceptance (after-hours rule) | 122 of 2480 |
+
+### Backtest results
+
+pending run: the deal generator, policies, and scorecard are not built in this version.
 <!-- results:end -->
 
 ## Reproduce
