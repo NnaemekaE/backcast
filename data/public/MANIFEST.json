@@ -1,0 +1,64 @@
+{
+  "asofkit_version": "0.1.0",
+  "files": {
+    "edgar_events.parquet": {
+      "rows": 2251,
+      "sha256": "bcfcab3c201455e811780c1bfe318f5cd6e10750e4ac662b4dc21a5779d3e647"
+    },
+    "entities.parquet": {
+      "rows": 30,
+      "sha256": "144ab8a032c17649b2e464877976c1dfa2b56c826aafa7e1a00939747ca021f5"
+    },
+    "filings.parquet": {
+      "rows": 2480,
+      "sha256": "4558f45c71fe320ff802fa301f6350865386f6a19e600b00517fce80026dcc5b"
+    },
+    "identity_facts.parquet": {
+      "rows": 60,
+      "sha256": "718314e5342b0332d58ddedb046bdaaa2a0b1ee59e6f0166e7c2c394287cc6e1"
+    },
+    "universe.csv": {
+      "rows": 30,
+      "sha256": "5667821ec10a25dc04ababd28fe03d3e602e24db7ebc2913450a91bdc9624a2d"
+    },
+    "xbrl_facts.parquet": {
+      "rows": 7091,
+      "sha256": "7d90f4930bdf25991f6d723314d255e1db8e0eeaede93a16421390dba8ec2a5d"
+    }
+  },
+  "generated_by": "make data (python -m backcast.data.build)",
+  "paged_submissions_files": {
+    "PG": [
+      "CIK0000080424-submissions-001.json"
+    ],
+    "PGR": [
+      "CIK0000080661-submissions-001.json"
+    ],
+    "T": [
+      "CIK0000732717-submissions-001.json"
+    ],
+    "VZ": [
+      "CIK0000732712-submissions-001.json"
+    ]
+  },
+  "retrieved_at": {
+    "max": "2026-12-08T22:21:00.543597+00:00",
+    "min": "2026-12-08T22:19:01.872704+00:00"
+  },
+  "sources": {
+    "companyfacts": "https://data.sec.gov/api/xbrl/companyfacts/CIK##########.json",
+    "submissions": "https://data.sec.gov/submissions/CIK##########.json",
+    "submissions_pages": "https://data.sec.gov/submissions/<name from filings.files>"
+  },
+  "windows": {
+    "events_filing_date": [
+      "2023-01-01",
+      "2025-12-31"
+    ],
+    "facts_period_end": [
+      "2022-01-01",
+      "2025-12-31"
+    ],
+    "filing_history_since": "2022-01-01"
+  }
+}
