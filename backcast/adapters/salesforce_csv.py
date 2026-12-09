@@ -9,7 +9,12 @@ Reads three CSV exports from a local folder:
 
 What it does:
 1. Rebuilds each opportunity's stage log as of every Monday 09:00 (New York) while it was open
-   (ADR-001), keyed on each history row's CreatedDate.
+   (ADR-001), keyed on each history row's CreatedDate. A deal's outcome time is the first
+   history row of its final closed run, so an edit saved after the close (an Amount fix, say)
+   does not move the outcome. Mondays on which the deal stood in a closed stage (before a
+   reopen) are not decision points. Closed and won status come from IsClosed and IsWon when the
+   export has them, so custom closed-stage labels work; otherwise from the stage names
+   "Closed Won" and "Closed Lost".
 2. Runs the rules that a stage log alone supports (stall in stage, repeated CloseDate pushes)
    and scores the warning: recall on lost deals at 30 and 60 days, false alarms on won deals,
    by forecast category. With a loss-reason column mapped to the taxonomy, a warning must
@@ -49,6 +54,9 @@ from backcast.taxonomy import (
     OUTCOME_WON,
 )
 
+# A deal the export marks closed (IsClosed) whose history has no closed stage row to date it.
+OUTCOME_CLOSED_UNDATED = "closed_undated"
+
 ADVICE_BANNER = "Advice score disabled: no logged recommendation probabilities."
 HISTORY_TRACKED = (
     "StageName",
@@ -81,7 +89,9 @@ FORMULA_OR_SYSTEM = (
     "Age",
 )
 IDENTITY = ("Id", "AccountId", "CreatedDate", "CreatedById", "IsDeleted", "Name", "OwnerId")
-RETENTION_MONTHS = (18, 24)  # field history retention window, months
+# ASSUMPTION (unverified; see docs/VERIFICATION.md section 7): the standard field history
+# retention window is reported to be 18 to 24 months. Recheck before relying on it.
+RETENTION_MONTHS = (18, 24)
 REQUIRED_HISTORY = ("OpportunityId", "CreatedDate", "StageName", "CloseDate")
 
 
@@ -132,6 +142,28 @@ def read_export(folder: Path) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame 
     return opp, hist, task
 
 
+def _flag(s: pd.Series) -> pd.Series:
+    """IsClosed / IsWon as booleans ("true", "1", "yes" in any case)."""
+    return s.astype(str).str.strip().str.lower().isin(("true", "1", "yes"))
+
+
+def closed_labels(opp: pd.DataFrame, last_stage: pd.Series) -> tuple[set[str], set[str]]:
+    """(closed stage labels, won stage labels) seen in this export.
+
+    The standard labels always count. With IsClosed / IsWon, the final stage label of every
+    deal they mark closed (or won) counts too, which covers custom closed stages.
+    """
+    closed, won = {CLOSED_WON, CLOSED_LOST}, {CLOSED_WON}
+    ids = opp["Id"].to_numpy()
+    if "IsClosed" in opp.columns:
+        is_closed = _flag(opp["IsClosed"]).to_numpy()
+        closed |= {str(x) for x in last_stage.reindex(ids[is_closed]).dropna()}
+        if "IsWon" in opp.columns:
+            is_won = _flag(opp["IsWon"]).to_numpy() & is_closed
+            won |= {str(x) for x in last_stage.reindex(ids[is_won]).dropna()}
+    return closed, won
+
+
 def to_internal(
     opp: pd.DataFrame,
     hist: pd.DataFrame,
@@ -179,14 +211,43 @@ def to_internal(
     h.attrs["prev_close_date_derived"] = int((blank & h["prev_close_date"].notna()).sum())
 
     last = h.groupby("opportunity_id").tail(1).set_index("opportunity_id")
+    closed, won = closed_labels(opp, last["stage_name"])
+    h["closed"] = h["stage_name"].isin(closed)
+    h.attrs["custom_closed_labels"] = sorted(closed - {CLOSED_WON, CLOSED_LOST})
+    # Custom closed labels are mapped to the standard ones, so the snapshot and the rules see
+    # a closed deal as closed.
+    custom = h["closed"] & ~h["stage_name"].isin([CLOSED_WON, CLOSED_LOST])
+    h.loc[custom, "stage_name"] = np.where(
+        h.loc[custom, "stage_name"].isin(won), CLOSED_WON, CLOSED_LOST
+    )
+    # The outcome time is the first row of the final run of closed rows: later rows in that
+    # run are edits saved after the close.
+    g = h.groupby("opportunity_id", sort=False)
+    run_start = h["closed"] & ~g["closed"].shift(1, fill_value=False).astype(bool)
+    run_id = run_start.astype(int).groupby(h["opportunity_id"]).cumsum()
+    final_run = h["closed"] & (run_id == run_id.groupby(h["opportunity_id"]).transform("max"))
+    deal_ends_closed = h["opportunity_id"].map(last["stage_name"].isin(closed))
+    trailing = final_run & deal_ends_closed
+    first_closed = h[trailing].groupby("opportunity_id").head(1).set_index("opportunity_id")
+    n_runs = run_start.groupby(h["opportunity_id"]).sum()
+    ends = last["stage_name"].isin(closed)
+    h.attrs["post_close_rows"] = int((trailing & ~run_start).sum())
+    h.attrs["reopened"] = int(((n_runs > 1) | ((n_runs >= 1) & ~ends.reindex(n_runs.index))).sum())
+
     created = _ts(opp["CreatedDate"], tz)
-    stage_end = last["stage_name"].reindex(opp["Id"]).to_numpy()
+    ends_closed = ends.reindex(opp["Id"]).fillna(False).to_numpy(dtype=bool)
+    is_closed = _flag(opp["IsClosed"]).to_numpy() if "IsClosed" in opp.columns else ends_closed
+    if "IsWon" in opp.columns:
+        is_won = _flag(opp["IsWon"]).to_numpy() & is_closed
+    else:
+        is_won = (last["stage_name"].reindex(opp["Id"]) == CLOSED_WON).to_numpy() & is_closed
+    dated = is_closed & ends_closed
     outcome = np.select(
-        [stage_end == CLOSED_WON, stage_end == CLOSED_LOST],
-        [OUTCOME_WON, OUTCOME_LOST],
+        [dated & is_won, dated & ~is_won, is_closed & ~ends_closed],
+        [OUTCOME_WON, OUTCOME_LOST, OUTCOME_CLOSED_UNDATED],
         default=OUTCOME_OPEN,
     )
-    at = pd.to_datetime(last["created_date"].reindex(opp["Id"]).to_numpy(), utc=True)
+    at = pd.to_datetime(first_closed["created_date"].reindex(opp["Id"]).to_numpy(), utc=True)
     reason = np.full(len(opp), None, dtype=object)
     if reason_column:
         raw = opp[reason_column].to_numpy()
@@ -201,7 +262,9 @@ def to_internal(
             "created_at": created.to_numpy(),
             "outcome": outcome,
             "loss_reason": reason,
-            "outcome_at": pd.Series(at).where(outcome != OUTCOME_OPEN).to_numpy(),
+            "outcome_at": pd.Series(at)
+            .where(np.isin(outcome, [OUTCOME_WON, OUTCOME_LOST]))
+            .to_numpy(),
             "is_synthetic": False,
         }
     )
@@ -229,18 +292,23 @@ def empty_signals() -> pd.DataFrame:
 
 
 def calendar_decisions(deals: pd.DataFrame, history: pd.DataFrame) -> pd.DataFrame:
-    """Every Monday 09:00 New York after creation and before the outcome (ADR-001).
+    """Every Monday 09:00 New York after creation and before the outcome (ADR-001), on which
+    the deal stood in an open stage.
 
-    Open deals are sampled up to the last history row in the export.
+    Open deals are sampled up to the last history row in the export. A deal that is closed
+    but has no closed row to date it gets no decision points.
     """
     end_all = pd.to_datetime(history["created_date"], utc=True).max()
     opps, times = [], []
-    for opp, created, out_at in zip(
+    for opp, created, out_at, outcome in zip(
         deals["opportunity_id"],
         pd.to_datetime(deals["created_at"], utc=True),
         pd.to_datetime(deals["outcome_at"], utc=True),
+        deals["outcome"],
         strict=True,
     ):
+        if outcome == OUTCOME_CLOSED_UNDATED:
+            continue
         end = out_at if pd.notna(out_at) else end_all
         d0 = int(eastern_day(created))
         first = d0 + (-d0) % 7  # EPOCH is a Monday, so Mondays are multiples of 7
@@ -253,7 +321,26 @@ def calendar_decisions(deals: pd.DataFrame, history: pd.DataFrame) -> pd.DataFra
         times += list(t)
     out = pd.DataFrame({"opportunity_id": opps, "decision_time": times})
     out["decision_time"] = pd.to_datetime(out["decision_time"], utc=True).dt.as_unit("us")
-    return out
+    return out[~closed_at(out, history)].reset_index(drop=True)
+
+
+def closed_at(decisions: pd.DataFrame, history: pd.DataFrame) -> np.ndarray:
+    """True where the deal's latest stage-log row saved at or before t is a closed stage."""
+    if decisions.empty:
+        return np.zeros(0, dtype=bool)
+    h = history[["opportunity_id", "created_date", "stage_name"]].copy()
+    h["created_date"] = pd.to_datetime(h["created_date"], utc=True).dt.as_unit("us")
+    left = decisions.reset_index(drop=True).assign(_row=lambda d: np.arange(len(d)))
+    left = left.sort_values("decision_time", kind="stable")
+    m = pd.merge_asof(
+        left,
+        h.sort_values("created_date", kind="stable"),
+        left_on="decision_time",
+        right_on="created_date",
+        by="opportunity_id",
+        direction="backward",
+    ).sort_values("_row")
+    return m["stage_name"].isin([CLOSED_WON, CLOSED_LOST]).to_numpy()
 
 
 def retention_check(opp: pd.DataFrame, history: pd.DataFrame, deals: pd.DataFrame) -> dict:
@@ -304,6 +391,35 @@ def score_export(
         "ForecastCategory change on its own shows up only with the next such change.",
         "Deleted and merged records are absent from exports; the backtest cannot see them.",
     ]
+    custom = h.attrs.get("custom_closed_labels", [])
+    if custom:
+        notes.append(
+            "Closed stage labels taken from IsClosed and IsWon: " + ", ".join(custom) + "."
+        )
+    post = h.attrs.get("post_close_rows", 0)
+    if post:
+        notes.append(
+            f"{post} history rows were saved after a deal had closed (edits after the close); "
+            "outcomes are dated from the first closed row, not the last row."
+        )
+    reopened = h.attrs.get("reopened", 0)
+    if reopened:
+        notes.append(
+            f"{reopened} deals were closed and later reopened; Mondays spent closed are not "
+            "decision points, and the outcome is the final close."
+        )
+    undated = int((deals["outcome"] == OUTCOME_CLOSED_UNDATED).sum())
+    if undated:
+        notes.append(
+            f"{undated} deals are closed per IsClosed but no closed stage row is in the "
+            "history, so the close cannot be dated; they are left out of the score."
+        )
+    resolved = int(deals["outcome"].isin([OUTCOME_WON, OUTCOME_LOST]).sum())
+    if not resolved:
+        notes.append(
+            "No deal in this export is closed, so there is nothing to score. Check the "
+            "StageName values or include IsClosed and IsWon."
+        )
     derived = h.attrs.get("prev_close_date_derived", 0)
     if derived:
         notes.append(
@@ -371,7 +487,8 @@ def render(rep: ByoReport) -> str:
         *[f"    - {c}" for c in rep.no_history_fields or ["none"]],
         "  Formula and system fields (computed now, not at t):",
         *[f"    - {c}" for c in rep.formula_fields or ["none"]],
-        "  History that may be cut off by retention (field history keeps 18 to 24 months):",
+        "  History that may be cut off by retention (standard field history is reported to "
+        "keep 18 to 24 months; ASSUMPTION, unverified):",
         *[f"    - {k}: {v}" for k, v in rep.retention.items()],
         "",
         *[f"Note: {n}" for n in rep.notes],

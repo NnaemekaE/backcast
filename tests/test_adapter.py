@@ -143,3 +143,121 @@ def test_pushes_are_found_without_prev_close_date() -> None:
         "2024-03-15",
         "2024-04-30",
     ]
+
+
+def _one_deal(rows: list[tuple[str, str, str, str]], **opp_cols) -> tuple:
+    """One opportunity; rows are (saved at, StageName, CloseDate, Amount)."""
+    opp = pd.DataFrame(
+        {"Id": ["o1"], "AccountId": ["a1"], "CreatedDate": ["2023-12-01 10:00:00"], **opp_cols}
+    )
+    hist = pd.DataFrame(
+        {
+            "OpportunityId": ["o1"] * len(rows),
+            "CreatedDate": [r[0] for r in rows],
+            "StageName": [r[1] for r in rows],
+            "CloseDate": [r[2] for r in rows],
+            "Amount": [r[3] for r in rows],
+        }
+    )
+    return opp, hist
+
+
+PUSHED_THEN_LOST = [
+    ("2023-12-01 10:00:00", "Qualification", "2024-02-15", "50000"),
+    ("2024-03-01 10:00:00", "Qualification", "2024-03-20", "50000"),
+    ("2024-03-05 10:00:00", "Qualification", "2024-04-10", "50000"),
+    ("2024-03-12 10:00:00", "Closed Lost", "2024-03-12", "50000"),
+]
+
+
+def test_an_edit_after_the_close_does_not_move_the_outcome() -> None:
+    """Two pushes in March, lost on 2024-03-12, an Amount fix saved on 2024-06-20."""
+    clean = score_export(*_one_deal(PUSHED_THEN_LOST))
+    edited_rows = [*PUSHED_THEN_LOST, ("2024-06-20 10:00:00", "Closed Lost", "2024-03-12", "48000")]
+    opp, hist = _one_deal(edited_rows)
+    edited = score_export(opp, hist)
+    for rep in (clean, edited):
+        assert rep.warning["recall"]["60"]["All"]["k"] == 0
+        assert rep.warning["recall"]["60"]["All"]["n"] == 1
+    assert json.dumps(clean.warning, sort_keys=True) == json.dumps(edited.warning, sort_keys=True)
+    deals, h = to_internal(opp, hist)
+    assert str(pd.Timestamp(deals["outcome_at"].iloc[0]).date()) == "2024-03-12"
+    assert any("saved after a deal had closed" in n for n in edited.notes)
+    dec = calendar_decisions(deals, h)
+    assert pd.to_datetime(dec["decision_time"], utc=True).max() < pd.Timestamp(
+        "2024-03-12", tz="UTC"
+    )
+
+
+def test_a_reopened_deal_is_dated_from_its_final_close() -> None:
+    rows = [
+        ("2024-01-02 10:00:00", "Qualification", "2024-03-01", "10000"),
+        ("2024-02-01 10:00:00", "Closed Lost", "2024-02-01", "10000"),
+        ("2024-03-01 10:00:00", "Qualification", "2024-05-30", "10000"),
+        ("2024-06-03 10:00:00", "Closed Won", "2024-06-03", "10000"),
+    ]
+    opp, hist = _one_deal(rows)
+    opp["CreatedDate"] = "2024-01-02 10:00:00"
+    deals, h = to_internal(opp, hist)
+    assert deals["outcome"].iloc[0] == "closed_won"
+    assert str(pd.Timestamp(deals["outcome_at"].iloc[0]).date()) == "2024-06-03"
+    t = pd.to_datetime(calendar_decisions(deals, h)["decision_time"], utc=True)
+    closed_gap = (t > pd.Timestamp("2024-02-01 10:00", tz="UTC")) & (
+        t < pd.Timestamp("2024-03-01 10:00", tz="UTC")
+    )
+    assert not closed_gap.any(), "Mondays spent closed are not decision points"
+    assert (t < pd.Timestamp("2024-02-01", tz="UTC")).any()
+    assert (t > pd.Timestamp("2024-03-01", tz="UTC")).any()
+    assert any("reopened" in n for n in score_export(opp, hist).notes)
+
+
+def test_custom_closed_labels_come_from_is_closed_and_is_won() -> None:
+    lost = [*PUSHED_THEN_LOST[:-1], ("2024-03-12 10:00:00", "Lost - no budget", "2024-03-12", "1")]
+    opp, hist = _one_deal(lost, IsClosed=["true"], IsWon=["false"])
+    deals, h = to_internal(opp, hist)
+    assert deals["outcome"].iloc[0] == "closed_lost"
+    assert h["stage_name"].iloc[-1] == "Closed Lost"
+    rep = score_export(opp, hist)
+    assert rep.outcomes == {"closed_lost": 1}
+    assert any("Lost - no budget" in n for n in rep.notes)
+    won = [*PUSHED_THEN_LOST[:-1], ("2024-03-12 10:00:00", "Signed", "2024-03-12", "1")]
+    opp, hist = _one_deal(won, IsClosed=["1"], IsWon=["1"])
+    assert to_internal(opp, hist)[0]["outcome"].iloc[0] == "closed_won"
+    # Without IsClosed the custom label is not recognized: the deal reads as open, and the
+    # report says nothing resolved.
+    opp, hist = _one_deal(lost)
+    rep = score_export(opp, hist)
+    assert rep.outcomes == {"open_at_horizon": 1}
+    assert any("No deal in this export is closed" in n for n in rep.notes)
+
+
+def test_rules_never_flag_a_closed_stage() -> None:
+    from backcast.policies import rules
+
+    feats = pd.DataFrame(
+        [
+            {
+                "stage": -1,
+                "stage_name": "Closed Lost",
+                "stage_fact": "h1",
+                "days_in_stage": 400.0,
+                "pushes": 5,
+                "push_facts": ["h2", "h3"],
+                "officer_unanswered": False,
+                "officer_fact": None,
+                "contacts_fact": None,
+                "sponsor": True,
+                "sponsor_fact": None,
+                "plan": True,
+                "plan_fact": None,
+                "budget_fact": "e1",
+                "revenue_decline": False,
+                "revenue_fact": None,
+                "revenue_prior_fact": None,
+            }
+        ]
+    )
+    out = rules.decide(feats)
+    assert out["flags"].iloc[0] == [] and out["action"].iloc[0] == "no_action"
+    open_row = feats.assign(stage=0, stage_name="Qualification")
+    assert rules.decide(open_row)["flags"].iloc[0] != []

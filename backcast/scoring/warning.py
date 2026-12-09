@@ -50,6 +50,8 @@ class Rate:
 
 def category_at(history: pd.DataFrame, opp: pd.Series, when: pd.Series) -> pd.Series:
     """Forecast category of each deal as recorded at the given time (as-of lookup)."""
+    if len(opp) == 0:
+        return pd.Series([], dtype=object)
     left = pd.DataFrame(
         {"opportunity_id": opp.to_numpy(), "when": pd.to_datetime(when, utc=True).to_numpy()}
     )
@@ -96,10 +98,13 @@ def deal_hits(
     dec = dec.merge(d[["opportunity_id", "cutoff", "expected"]], on="opportunity_id")
     dec = dec[pd.to_datetime(dec["decision_time"], utc=True) <= dec["cutoff"]]
     dec["any"] = dec["flags"].map(len) > 0
-    dec["match"] = [
-        (len(f) > 0 if e == ANY else e in f) if isinstance(e, str) else False
-        for e, f in zip(dec["expected"], dec["flags"], strict=True)
-    ]
+    dec["match"] = np.array(
+        [
+            (len(f) > 0 if e == ANY else e in f) if isinstance(e, str) else False
+            for e, f in zip(dec["expected"], dec["flags"], strict=True)
+        ],
+        dtype=bool,
+    )
     agg = dec.groupby("opportunity_id").agg(
         n_points=("any", "size"), any_flag=("any", "max"), matched=("match", "max")
     )

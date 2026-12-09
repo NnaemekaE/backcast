@@ -410,9 +410,9 @@ def _byo_and_exports(m: dict) -> list[str]:
         "### Bring your own export: self-check on a SYNTHETIC export",
         "",
         "The ledger written as Salesforce-style CSVs and read back through the adapter. "
-        "Round trip identical to the in-memory score: "
-        f"{'yes' if b['round_trip_identical'] else 'NO'}. With an export alone, only the "
-        "stall and push rules can run:",
+        "Round trip identical to the in-memory score on the same stage log (stall and push "
+        f"rules only, slipped deals open): {'yes' if b['round_trip_identical'] else 'NO'}. "
+        "With an export alone, only the stall and push rules can run:",
         "",
     ]
     out += table(
@@ -430,7 +430,16 @@ def _byo_and_exports(m: dict) -> list[str]:
             ],
         ],
     )
-    out += ["", b["report"]["advice"]]
+    main_n = m["warning"]["rules"]["warning"]["recall"]["60"]["All"]["n"]
+    byo_n = b["full_rules_recall_60"]["n"]
+    out += [
+        "",
+        "An export has no slipped status, so a slipped deal reads as open. The 60-day recall "
+        f"denominator is therefore {byo_n} here, against {main_n} in the warning table above "
+        f"({main_n - byo_n} slipped deals fewer).",
+        "",
+        b["report"]["advice"],
+    ]
     ex = m["exports"]
     ne = ex["null_effect"]
     out += [

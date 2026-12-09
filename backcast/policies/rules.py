@@ -14,7 +14,7 @@ from __future__ import annotations
 import pandas as pd
 
 from backcast.policies.base import POLICY_COLUMNS, ordered
-from backcast.taxonomy import PROPOSAL
+from backcast.taxonomy import CLOSED_LOST, CLOSED_WON, PROPOSAL
 
 STALL_DAYS = 70
 MIN_PUSHES = 2
@@ -54,6 +54,8 @@ ACTION_FOR: tuple[tuple[str, str], ...] = (
 def _fired(f: pd.Series) -> dict[str, list[str]]:
     """Rule id -> cited fact ids, for one feature row."""
     out: dict[str, list[str]] = {}
+    if f.get("stage_name") in (CLOSED_WON, CLOSED_LOST):
+        return out  # a closed deal is not a decision point; never flag it
     late = f["stage"] >= PROPOSAL
     if f["officer_unanswered"] and f["officer_fact"]:
         out["R1a"] = [f["officer_fact"]] + ([f["contacts_fact"]] if f["contacts_fact"] else [])
