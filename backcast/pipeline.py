@@ -334,7 +334,16 @@ def leakage(run: Run, seed: int) -> dict:
 # ---- LLM policy and contamination probe: replay only --------------------------------------
 
 
-def llm_replay(run: Run, seed: int) -> dict:
+def split_by_probe(deals: pd.DataFrame, opp_ids: pd.Series, probe: dict) -> dict[str, np.ndarray]:
+    """Masks over decisions: at accounts the model identified, at clean accounts (probed and
+    not identified), and at accounts the probe has not answered."""
+    acct = opp_ids.map(deals.set_index("opportunity_id")["account_entity_id"]).to_numpy()
+    ident = np.isin(acct, probe.get("identified_entities", []))
+    clean = np.isin(acct, probe.get("clean_entities", []))
+    return {"identified": ident, "clean": clean, "unprobed": ~ident & ~clean}
+
+
+def llm_replay(run: Run, seed: int, probe: dict | None = None) -> dict:
     provider = provider_from_env()
     cache = JsonlCache(CACHE_DIR / llm_policy.CACHE_FILE)
     idx = llm_policy.sample_decisions(run.led.action_log, run.led.deals)
@@ -364,7 +373,26 @@ def llm_replay(run: Run, seed: int) -> dict:
             res["warning_on_sample"][name] = warning_metrics(
                 run.led.deals, run.led.stage_history, al, r
             )
+        res["by_probe"] = llm_by_probe(run, al, recs, probe or {})
+    probed = (probe or {}).get("clean_entities") or (probe or {}).get("identified_entities")
+    res["clean_subset_pending"] = bool(not ok.any() or not probed)
     return res
+
+
+def llm_by_probe(run: Run, al: pd.DataFrame, recs: pd.DataFrame, probe: dict) -> dict:
+    """The LLM policy's warning score on the clean subset and on identified accounts."""
+    masks = split_by_probe(run.led.deals, al["opportunity_id"], probe)
+    out = {"decisions": {k: int(v.sum()) for k, v in masks.items()}}
+    for part in ("clean", "identified"):
+        m = masks[part]
+        if m.any():
+            out[part] = warning_metrics(
+                run.led.deals,
+                run.led.stage_history,
+                al[m].reset_index(drop=True),
+                recs[m].reset_index(drop=True),
+            )
+    return out
 
 
 def probe_replay(run: Run) -> dict:
@@ -511,9 +539,9 @@ def compute(seed: int = SEED, pub: PublicData | None = None) -> tuple[dict, Run]
         "advice": advice,
         "reward_horizon": reward_horizon(run, q, seed),
         "leakage": leakage(run, seed),
-        "llm_policy": llm_replay(run, seed),
         "contamination_probe": probe_replay(run),
         "byo_selfcheck": selfcheck(run.led, pub),
         "cards": replay_cards(run),
     }
+    metrics["llm_policy"] = llm_replay(run, seed, metrics["contamination_probe"])
     return _clean(metrics), run

@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from backcast.policies import naive, rules
 from backcast.policies.base import evidence_validity, fact_known_at_index
-from backcast.taxonomy import ACTION_CODES, LOSS_CODES, OUTCOME_WON
+from backcast.taxonomy import (
+    ACTION_CODES,
+    LOSS_CODES,
+    OUTCOME_LOST,
+    OUTCOME_SLIPPED,
+    OUTCOME_WON,
+)
 
 
 def test_every_citation_was_knowable(run) -> None:
@@ -67,19 +74,39 @@ def test_absence_rules_fire() -> None:
     assert r["flags"][0] == ["timing_slip"]
 
 
+def _flip_outcomes_after(deals: pd.DataFrame, t: pd.Timestamp) -> pd.DataFrame:
+    """Every outcome recorded after t, reversed: wins become losses and losses become wins."""
+    out = deals.copy()
+    later = pd.to_datetime(out["outcome_at"], utc=True) > t
+    won = out["outcome"] == OUTCOME_WON
+    out.loc[later & won, ["outcome", "loss_reason"]] = [OUTCOME_LOST, "competitor"]
+    out.loc[later & ~won & out["outcome"].isin([OUTCOME_LOST, OUTCOME_SLIPPED]), "outcome"] = (
+        OUTCOME_WON
+    )
+    out.loc[later & (out["outcome"] == OUTCOME_WON), "loss_reason"] = None
+    return out
+
+
 def test_naive_policy_never_reads_future_outcomes(run) -> None:
-    """Rewriting every outcome recorded after the last decision changes nothing."""
+    """Per decision: reversing every outcome recorded after a row's own t changes nothing at
+    or before that t, even when later decision times sit in the same batch."""
     led = run.led
     al = led.action_log
-    sample = al.index[al["decision_time"] <= al["decision_time"].quantile(0.4)]
+    t_all = pd.to_datetime(al["decision_time"], utc=True)
+    uniq = np.sort(t_all.unique())
+    picks = [uniq[int(q * (len(uniq) - 1))] for q in (0.25, 0.4, 0.55, 0.7, 0.85)]
+    sample = al.index[t_all.isin(picks).to_numpy()]
     feats = run.feats.loc[sample]
     times = al.loc[sample, "decision_time"]
-    t_max = pd.to_datetime(times, utc=True).max()
-    deals = led.deals.copy()
-    later = pd.to_datetime(deals["outcome_at"], utc=True) > t_max
-    deals.loc[later, "outcome"] = OUTCOME_WON
-    deals.loc[later, "loss_reason"] = None
-    a = naive.decide(feats, times, run.feats, al, led.deals)
-    b = naive.decide(feats, times, run.feats, al, deals)
-    assert a["action"].tolist() == b["action"].tolist()
-    assert a["flags"].tolist() == b["flags"].tolist()
+    t_rows = pd.to_datetime(times, utc=True).to_numpy()
+    base = naive.decide(feats, times, run.feats, al, led.deals)
+    checked = 0
+    for t_k in picks[:-1]:
+        flipped = naive.decide(feats, times, run.feats, al, _flip_outcomes_after(led.deals, t_k))
+        upto = t_rows <= t_k
+        assert base["action"][upto].tolist() == flipped["action"][upto].tolist(), t_k
+        assert base["flags"][upto].tolist() == flipped["flags"][upto].tolist(), t_k
+        # The flip is strong enough to matter: rows after t_k do change.
+        assert (base["action"][~upto] != flipped["action"][~upto]).any()
+        checked += int(upto.sum())
+    assert checked > 100

@@ -76,7 +76,7 @@ make results         # recompute everything; rewrites RESULTS.md, the block belo
 | ILLUSTRATIVE | Example output, such as the replay cards: one deal each, chosen by rule |
 | NOT A CLAIM | Nothing here describes any vendor's product, data, terms, or methods, or any company's real sales |
 
-Accounts are real companies shown as pseudonyms ("Acct-07, SIC 3674"). The companies did
+Accounts are real companies shown as pseudonyms ("Acct-14, SIC 3674"). The companies did
 nothing in this ledger. Their filings only shift the SYNTHETIC deal hazards at the time each
 filing became public, and a replay card links the real filing behind a flag.
 

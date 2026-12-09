@@ -3,7 +3,7 @@
 Status: implemented, pending run. `make results` reads only the cache in cache/llm and prints
 "pending run" until `make llm` has filled it. Nothing here is model output until then.
 
-What the model sees: one snapshot with the account name masked ("Acct-07, SIC 3674"), no
+What the model sees: one snapshot with the account name masked ("Acct-14, SIC 3674"), no
 sec.gov links or accession numbers (they carry the filer's CIK), and revenue shown as an
 index (prior-year period = 100) instead of dollar amounts, which identify large companies.
 Masking reduces model memory of real companies; it does not remove it. The contamination

@@ -208,7 +208,29 @@ def _warning(m: dict) -> list[str]:
             f"{POLICY_NAMES['llm']}: statuses {llm['status']}; evidence validity "
             f"{llm.get('evidence_valid')} of {llm.get('evidence_total')}.",
         ]
+    out += ["", llm_clean_subset(llm)]
     return out
+
+
+def llm_clean_subset(llm: dict) -> str:
+    """The LLM policy's warning score split by the contamination probe."""
+    head = (
+        "Clean subset (decisions at accounts the model was probed on and did not identify; "
+        "reported apart from identified accounts)"
+    )
+    if llm.get("clean_subset_pending", True) or "by_probe" not in llm:
+        return f"{head}: pending run (`{llm['command']}`)."
+    bp = llm["by_probe"]
+    parts = []
+    for part in ("clean", "identified"):
+        if part in bp:
+            parts.append(
+                f"{part} {bp['decisions'][part]} decisions, recall at 60 days "
+                f"{rate(bp[part]['recall']['60']['All'])}"
+            )
+        else:
+            parts.append(f"{part} 0 decisions")
+    return f"{head}: " + "; ".join(parts) + f"; unprobed {bp['decisions']['unprobed']} decisions."
 
 
 def commit_note(w: dict) -> str:
@@ -261,7 +283,14 @@ def _advice(m: dict) -> list[str]:
         ["Dial", "Naive", "IPS", "Doubly robust", "Truth (MC se)", "ESS", "Did it / did nothing"],
         rows,
     )
-    out += ["", "Policy value (mean 30-day reward if every decision followed the policy):", ""]
+    out += [
+        "",
+        "Policy value: the mean 30-day reward when the policy's action replaces the rep's at "
+        "one decision, with reps acting as logged afterwards. This is a one-step estimand; "
+        "a policy that acts at every decision would also change which states later "
+        "decisions see, and is not evaluated here.",
+        "",
+    ]
     rows = []
     for k in sorted(adv["dials"], key=float):
         for p in POLICIES:
@@ -375,16 +404,24 @@ def _leakage(m: dict) -> list[str]:
     ]
     for code in ("sponsor_left_or_absent", "budget_or_priority_shift"):
         real, sh = ts["real"][code], ts["shuffled"][code]
-        per_run = ", ".join(str(x) for x in sh["per_run"])
         rows.append(
             [
                 f"Time shuffle ({ts['n_shuffles']} runs): rules recall at 60 days, "
                 f"{LOSS_REASONS[code]}",
-                f"real timing {real['k']}/{real['n']}; shuffled {sh['k_total']}/"
-                f"{sh['n_total']} (per run {per_run})",
+                f"real timing {real['k']}/{real['n']}; shuffled mean {sh['k_mean']:.1f}/"
+                f"{sh['n']} (range {sh['k_min']} to {sh['k_max']}); "
+                f"p = {sh['p_value']:.3f}: {sh['verdict']}",
             ]
         )
     out += table(["Check", "Result"], rows)
+    out += [
+        "",
+        "Time shuffle: each account's 8-K items and revenue status changes move together by "
+        "one random offset of 120 to 600 days, wrapped around the window; deals and outcomes "
+        "stay fixed. p is the share of shuffles (plus one) that match or beat the real "
+        f"timing; {ts['alpha']:g} or less reads as a timing effect, anything else as "
+        "inconclusive at this n.",
+    ]
     pr = m["contamination_probe"]
     if pr["pending"]:
         out += [
@@ -448,16 +485,52 @@ def _byo_and_exports(m: dict) -> list[str]:
         "",
         f"Tool-exposure switch off: the tool's true effect is {ne['true_effect']}. Across "
         f"{ne['n_runs']} seeded runs of {ne['n_accounts']} accounts, the touched-versus-"
-        "untouched comparison reports a relative win-rate lift of "
+        "untouched comparison reports a relative win-rate lift (tool win rate / other win "
+        "rate - 1, not a difference in percentage points) of "
         f"{sg(ne['naive_touched_vs_untouched_lift'])} on average (2.5th to 97.5th percentile "
         f"of runs: {sg(ne['ci_low'])} to {sg(ne['ci_high'])}; positive in "
         f"{ex['null_effect_detail']['runs_with_positive_lift']} of {ne['n_runs']} runs). See "
         "exports/null_effect.json.",
     ]
     by_outcome = ", ".join(f"{k} {v}" for k, v in sorted(ex["cases_by_outcome"].items()))
+    dto = ex["days_to_outcome"]
     out += [
         "",
-        f"Exports: {ex['cases']} deal risk cases in exports/deal_risk_cases.jsonl ({by_outcome}).",
+        f"Exports: {ex['cases']} deal risk cases in exports/deal_risk_cases.jsonl ({by_outcome}). "
+        "Each case's as-of Monday is drawn at random (seeded) from the Mondays its deal was "
+        "open, never from the outcome date (ADR-001). Days from as-of to outcome: min "
+        f"{dto['min']:.0f}, median {dto['median']:.0f}, max {dto['max']:.0f}; "
+        f"{dto['at_least_60']} of {ex['cases']} cases sit 60 or more days before the outcome.",
+        "",
+        "Expected flags are a visible-condition proxy, derived by rule (not hand-labeled). "
+        "Agreement with the generator's own hazard state (at least twice the base rate) at "
+        "each case:",
+        "",
+    ]
+    rows = []
+    for code, a in ex["expected_flags_agreement"].items():
+        rows.append(
+            [
+                LOSS_REASONS[code],
+                str(a["both"]),
+                str(a["expected_not_elevated"]),
+                str(a["elevated_not_expected"]),
+                str(a["neither"]),
+            ]
+        )
+    out += table(
+        [
+            "Reason",
+            "Expected and elevated",
+            "Expected, not elevated",
+            "Elevated, not expected",
+            "Neither",
+        ],
+        rows,
+    )
+    out += [
+        "",
+        "Competitor is never expected because its cause is hidden from every policy.",
         "",
     ]
     return out

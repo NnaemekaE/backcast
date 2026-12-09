@@ -1,7 +1,7 @@
 """Generate the SYNTHETIC deal ledger: accounts, deals, an OpportunityHistory-shaped stage log,
 deal signals, the logged rep policy, per-decision rewards, and the hidden truth.
 
-Accounts are the 30 real universe companies, shown only as pseudonyms ("Acct-07, SIC 3674").
+Accounts are the 30 real universe companies, shown only as pseudonyms ("Acct-14, SIC 3674").
 Every deal, rep, action, and outcome is SYNTHETIC.
 """
 

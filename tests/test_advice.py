@@ -80,6 +80,8 @@ def test_ips_recovers_truth_under_uniform_logging(uniform, policy) -> None:
     truth = a["value_truth"]["est"]
     ips = a["value"]["ips"]
     assert ips["lo"] <= truth <= ips["hi"], (ips, truth)
+    snips = a["value"]["snips"]
+    assert snips["lo"] <= truth <= snips["hi"], (snips, truth)
     assert a["value"]["dr"]["lo"] <= truth <= a["value"]["dr"]["hi"]
     assert not a["value"]["inconclusive"]
 

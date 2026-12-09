@@ -1,4 +1,10 @@
-"""Future-dated canaries planted in every layer a policy reads.
+"""Future-dated canaries planted in the four fact layers a policy reads: 8-K items, XBRL
+facts, the stage history, and CRM signals.
+
+Policy (a) also reads deal outcome labels (deals.outcome and outcome_at) to learn from closed
+deals. That layer has no canary; tests/test_policies.py checks it per decision instead, by
+reversing every outcome recorded after a row's own t and requiring the row's output to stay
+the same.
 
 For each sampled decision (opportunity, t), four canaries are planted with known_at = t + 1 s:
 

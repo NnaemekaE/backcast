@@ -80,11 +80,51 @@ def test_cases_regenerate_from_the_seeded_ledger(ledger, pub, cases) -> None:
     assert fresh == cases, "exports/deal_risk_cases.jsonl is stale: run `make export`"
 
 
-def test_expected_flags_are_known_by_construction(cases) -> None:
-    """Flags come from the generator's hazards, so a lost deal usually carries some flag."""
-    flagged = pd.Series([bool(c["expected_flags"]) for c in cases])
-    assert flagged.any() and not flagged.all()
-    assert not any("competitor" in c["expected_flags"] for c in cases)  # a hidden cause
+def test_expected_flags_track_the_generator_hazards(ledger, pub) -> None:
+    """The expected flags are a visible-condition proxy. Measure how often they agree with the
+    generator's own hazard state at each case, per code."""
+    pts = exports.case_points(ledger)
+    cases = exports.deal_risk_cases(ledger, pub, pts)
+    elevated = exports.hazard_elevated(ledger, pts["row"].to_numpy())
+    agree = exports.flag_agreement([c["expected_flags"] for c in cases], elevated)
+    for code in ("sponsor_left_or_absent", "budget_or_priority_shift", "no_decision"):
+        a = agree[code]
+        assert a["both"] > 0, code
+        miss = a["expected_not_elevated"] + a["elevated_not_expected"]
+        assert miss <= 0.25 * (a["both"] + miss), (code, a)
+    # A push is recorded the moment it happens, so the proxy and the hazard agree exactly.
+    ts = agree["timing_slip"]
+    assert ts["expected_not_elevated"] == 0 and ts["elevated_not_expected"] == 0
+    # competitor is hidden: never expected, though the generator raises it on some deals.
+    assert agree["competitor"]["both"] == 0 and agree["competitor"]["expected_not_elevated"] == 0
+    assert agree["competitor"]["elevated_not_expected"] > 0
+
+
+def test_case_dates_do_not_depend_on_the_outcome(ledger) -> None:
+    """Each case's Monday is drawn from the Mondays its deal was open, by seed alone: changing
+    every outcome date leaves the draw unchanged, and the draw spreads over the deal's life."""
+    pts = exports.case_points(ledger)
+    assert pts["opportunity_id"].is_unique
+    resolved = ledger.deals["outcome"].isin(exports.RESOLVED)
+    has_decision = ledger.deals["opportunity_id"].isin(set(ledger.action_log["opportunity_id"]))
+    assert len(pts) == int((resolved & has_decision).sum())
+    moved = ledger.deals.assign(outcome_at=pd.Timestamp("2030-01-01", tz="UTC"))
+    from dataclasses import replace
+
+    again = exports.case_points(replace(ledger, deals=moved))
+    assert again["decision_time"].tolist() == pts["decision_time"].tolist()
+    out_at = pts["opportunity_id"].map(ledger.deals.set_index("opportunity_id")["outcome_at"])
+    days = (
+        pd.to_datetime(out_at, utc=True) - pd.to_datetime(pts["decision_time"], utc=True)
+    ).dt.days
+    assert days.min() < 30 and days.max() > 90
+
+
+def test_null_lift_is_documented_as_relative(null) -> None:
+    desc = exports.NULL_SCHEMA["properties"]["naive_touched_vs_untouched_lift"]["description"]
+    assert "RELATIVE" in desc and "percentage points" in desc
+    assert "RELATIVE" in null["params"]["lift_definition"]
+    assert null["params"]["lift_unit"].startswith("relative")
 
 
 def test_null_effect_follows_the_contract(null) -> None:

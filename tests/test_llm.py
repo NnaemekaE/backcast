@@ -319,3 +319,26 @@ def test_probe_scores_a_fake_run(pub, ledger, tmp_path) -> None:
     assert s["identification"] == {"answered": n, "correct": 0, "pending": 0}
     assert s["recall"]["pending"] == 0
     assert s["recall"]["answered"] + s["recall"]["unknown"] == 8 * n
+
+
+def test_llm_score_splits_clean_and_identified_accounts(run, sampled) -> None:
+    """After `make llm`, the LLM policy is scored apart on accounts the probe identified."""
+    from backcast.pipeline import llm_by_probe, split_by_probe
+    from backcast.results import llm_clean_subset
+
+    al = run.led.action_log.iloc[sampled].reset_index(drop=True)
+    recs = run.recs["rules"].iloc[sampled].reset_index(drop=True)
+    acct = al["opportunity_id"].map(run.led.deals.set_index("opportunity_id")["account_entity_id"])
+    seen = sorted(acct.unique())
+    probe = {"identified_entities": seen[:3], "clean_entities": seen[3:-2]}
+    masks = split_by_probe(run.led.deals, al["opportunity_id"], probe)
+    assert sum(int(m.sum()) for m in masks.values()) == len(al)
+    assert not (masks["clean"] & masks["identified"]).any()
+    assert masks["unprobed"].sum() == int(acct.isin(seen[-2:]).sum())
+    bp = llm_by_probe(run, al, recs, probe)
+    assert bp["decisions"]["identified"] == int(acct.isin(seen[:3]).sum())
+    assert "recall" in bp["clean"] and "recall" in bp["identified"]
+    text = llm_clean_subset({"command": "make llm", "clean_subset_pending": False, "by_probe": bp})
+    assert "clean" in text and "identified" in text and "pending" not in text
+    pending = llm_clean_subset({"command": "make llm", "clean_subset_pending": True})
+    assert "pending run" in pending

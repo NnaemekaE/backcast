@@ -23,10 +23,13 @@ performs on real data.
   run of the generator. `data/SYNTHETIC/MANIFEST.json` records
   the seed, the top-level parameters, row counts, and a sha256 of each table.
 - **Accounts.** The 30 public companies in `data/public/universe.csv`. Each is shown as a
-  pseudonym with its SIC code ("Acct-07, SIC 3674") on the scorecard and in model prompts. The
-  pseudonym-to-CIK mapping is in `accounts_SYNTHETIC.parquet`, because replay cards link to
-  the real filing behind a flag. The companies did nothing in this ledger; only their public
-  filing dates and item codes are used.
+  pseudonym with its SIC code ("Acct-14, SIC 3674") on the scorecard and in model prompts. The
+  pseudonym-to-CIK mapping is in `accounts_SYNTHETIC.parquet`, and every exported case
+  carries the CIK, because replay cards and cases link to the real filing behind a flag. The
+  pseudonyms are therefore reversible by design: they keep real names out of the page and
+  the prompts, not out of the repository. The companies did nothing in this ledger; every
+  deal and every outcome next to a pseudonym is fictional. Only their public filing dates,
+  item codes, and reported revenue are used.
 - **Opportunities.** About 300, each created on a weekday in a week starting 2024-01-01 to
   2025-06-30, at a random account, for a fictional enterprise software seller. The simulation
   stops at 2025-12-31, the last day covered by the committed 8-K data.
@@ -77,7 +80,8 @@ they act much more often on deals that were going to do well anyway, so "deals w
 acted won more" overstates every action. The advice panel sweeps the dial at 0, 0.5, and 1.
 
 **Uniform logging.** `logging_policy="uniform"` makes every action equally likely. The test
-suite uses it to check that IPS, SNIPS, and DR intervals contain the simulator truth.
+suite uses it to check that the IPS (inverse propensity scoring), SNIPS (self-normalized
+IPS), and DR (doubly robust) intervals contain the simulator truth.
 
 ## Tool-exposure switch and the null effect
 
@@ -92,13 +96,30 @@ outcome (a test checks this).
 what a touched-versus-untouched win-rate comparison says anyway. The true effect is 0; the
 reported lift is confounding.
 
+`naive_touched_vs_untouched_lift` is a RELATIVE lift, not an absolute difference in win
+rates. Per run it is (win rate of resolved deals at touched accounts) / (win rate at other
+accounts) - 1; the file reports the mean over runs. A value of 0.33 means touched accounts
+won 33% more often in relative terms (for example 0.40 against 0.30), not 33 percentage
+points more. `ci_low` and `ci_high` are the 2.5th and 97.5th percentiles of the per-run lift.
+The file's `params.lift_definition` and `params.lift_unit` and the schema's field
+descriptions say the same.
+
 ## Labels
 
 - **Loss reasons and outcomes** are generator output: the reason whose hazard fired.
-- **Expected flags** in `exports/deal_risk_cases.jsonl` are known by construction, not
-  hand-annotated. A taxonomy code is expected at the case's as-of time when a condition
-  visible in the snapshot raises that reason's weekly hazard in the generator to at least
-  twice its base rate. `competitor` is never expected, because its cause is hidden.
+- **Expected flags** in `exports/deal_risk_cases.jsonl` are derived by rule, not
+  hand-annotated. They are a visible-condition proxy for the generator's hazards: a taxonomy
+  code is expected at the case's as-of time when a condition visible in the snapshot would,
+  by the generator's hazard formulas, raise that reason's weekly hazard to at least twice its
+  base rate. The generator's own state can differ: the CRM records a sponsor loss days after
+  it happens, and a budget window can end between Mondays. `RESULTS.md` reports, per code,
+  how often the proxy agrees with the generator's hazard state at each case. `competitor` is
+  never expected, because its cause is hidden, although the generator raises it on some
+  deals.
+- **Case dates.** Each case's as-of time is one Monday drawn at random (seeded) from the
+  Mondays the deal was open (ADR-001). It is never chosen from the outcome date, so some
+  cases sit days before the outcome and some many months before; `RESULTS.md` reports the
+  spread.
 - **No hand labels** exist in this version. Nothing in this repository was labeled by a
   person.
 

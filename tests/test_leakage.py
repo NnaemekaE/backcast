@@ -18,7 +18,13 @@ from backcast.leakage.contamination_probe import (
     truth_by_quarter,
 )
 from backcast.leakage.event_date_ablation import ablation
-from backcast.leakage.time_shuffle import shuffle_events
+from backcast.leakage.time_shuffle import (
+    entity_shifts,
+    permutation_p,
+    shuffle_events,
+    shuffle_public,
+    verdict,
+)
 
 
 def test_no_canary_reaches_any_layer(ledger, pub) -> None:
@@ -57,6 +63,29 @@ def test_time_shuffle_keeps_counts_and_moves_dates(pub) -> None:
         pub.events["known_at"], utc=True
     )
     assert moved.mean() > 0.99
+
+
+def test_time_shuffle_moves_revenue_with_the_filings(pub) -> None:
+    sh = shuffle_public(pub, seed=3)
+    assert len(sh.revenue) == len(pub.revenue)
+    assert (sh.revenue.groupby("entity_id").size() == pub.revenue.groupby("entity_id").size()).all()
+    before = pub.revenue.sort_values(["entity_id", "known_at"])["known_at"].to_numpy()
+    after = sh.revenue.sort_values(["entity_id", "known_at"])["known_at"].to_numpy()
+    assert (before != after).mean() > 0.9
+    shifts = entity_shifts(list(pub.events["entity_id"]) + list(pub.revenue["entity_id"]), 3)
+    e = pub.events["entity_id"].iloc[0]
+    one = pd.to_datetime(pub.events.loc[pub.events["entity_id"] == e, "known_at"], utc=True)
+    moved = pd.to_datetime(sh.events.loc[sh.events["entity_id"] == e, "known_at"], utc=True)
+    span = pd.Timestamp("2026-01-01", tz="UTC") - pd.Timestamp("2023-01-01", tz="UTC")
+    assert (((moved - one) % span) == shifts[e] % span).all()
+
+
+def test_permutation_p_value_and_verdict() -> None:
+    assert permutation_p(10, [1, 2, 3]) == 0.25
+    assert permutation_p(2, [1, 2, 3]) == 0.75
+    assert permutation_p(5, [5] * 99) == 1.0
+    assert verdict(0.01) == "real timing beats the shuffles"
+    assert verdict(0.2) == "inconclusive at this n"
 
 
 def test_probe_scoring(pub, ledger) -> None:

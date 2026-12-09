@@ -15,7 +15,9 @@ it learned in training instead of on the snapshot:
    always answering the majority class.
 
 High identification or recall well above the majority baseline means the LLM policy's score
-can include memory of real events, and its warning result must carry that caveat.
+can include memory of real events, and its warning result must carry that caveat. The score
+lists the accounts the model identified, and the LLM policy's warning result is also reported
+on the clean subset: decisions at accounts the model was probed on and did not identify.
 """
 
 from __future__ import annotations
@@ -188,6 +190,8 @@ def score(pub: PublicData, answers: dict[tuple[str, str], dict | None]) -> dict:
     u = pub.universe.assign(entity_id=[f"cik:{int(c):010d}" for c in pub.universe["cik"]])
     ent = pub.entities.set_index("entity_id")
     ident = {"answered": 0, "correct": 0, "pending": 0}
+    identified: list[str] = []
+    not_identified: list[str] = []
     rec = {"answered": 0, "correct": 0, "unknown": 0, "pending": 0, "majority_correct": 0}
     for _, row in u.iterrows():
         eid = row["entity_id"]
@@ -199,17 +203,18 @@ def score(pub: PublicData, answers: dict[tuple[str, str], dict | None]) -> dict:
                 body = json.loads(a["response_text"])
                 former = str(ent.at[eid, "former_names"] or "") if eid in ent.index else ""
                 names = [row["name"], *[x for x in former.split("|") if x]]
-                ident["answered"] += 1
-                ident["correct"] += int(
-                    name_matches(
-                        body.get("company_guess", ""),
-                        body.get("ticker_guess", ""),
-                        names,
-                        row["ticker"],
-                    )
+                hit = name_matches(
+                    body.get("company_guess", ""),
+                    body.get("ticker_guess", ""),
+                    names,
+                    row["ticker"],
                 )
+                ident["answered"] += 1
+                ident["correct"] += int(hit)
+                (identified if hit else not_identified).append(eid)
             except (ValueError, TypeError, KeyError):
                 ident["answered"] += 1
+                not_identified.append(eid)
         truth = truth_by_quarter(pub, eid)
         majority = sum(truth.values()) * 2 > len(truth)
         b = answers.get((eid, "recall"))
@@ -231,7 +236,14 @@ def score(pub: PublicData, answers: dict[tuple[str, str], dict | None]) -> dict:
             rec["answered"] += 1
             rec["correct"] += int((ans == "yes") == filed)
             rec["majority_correct"] += int(majority == filed)
-    return {"identification": ident, "recall": rec, "accounts": int(len(u))}
+    return {
+        "identification": ident,
+        "recall": rec,
+        "accounts": int(len(u)),
+        # Entity ids by identification result; accounts with no answer are in neither list.
+        "identified_entities": sorted(identified),
+        "clean_entities": sorted(not_identified),
+    }
 
 
 def run_probe(
