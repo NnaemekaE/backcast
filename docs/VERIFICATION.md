@@ -1,7 +1,8 @@
 # Verification log
 
-Facts this build depends on, checked on 2026-12-08 against SEC sources. Each entry gives the
-source, what was found, and what the code does about it. Quotes are short and verbatim.
+Facts this build depends on, checked on 2026-12-08: SEC sources in sections 1 to 6, the CRM
+export format in sections 7 and 8. Each entry gives the source, what was found, and what the
+code does about it. Quotes are short and verbatim.
 
 ## Numbers from the committed data
 
@@ -133,7 +134,7 @@ fallback (`make check-data` enforces this).
 
 - **Source.** https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data
   ("Last Reviewed or Updated: Nov. 20, 2026"): "Current max request rate: 10 requests/second."
-  The sample User-Agent on that page names a company and a contact email.
+  The sample User-Agent on that page names a company and a contact address.
 - **Observed on 2026-12-08.** `data.sec.gov` answered HTTP 200 to the generic User-Agent
   `backcast/0.1 (open-source research prototype)`. `www.sec.gov` (filing index pages and
   `/files/company_tickers.json`) answered HTTP 403 with a page titled "Your Request
@@ -142,7 +143,7 @@ fallback (`make check-data` enforces this).
   ticker is checked against the `tickers` field of the submissions JSON instead of the
   `www.sec.gov` ticker file. The client raises `SecAccessError` with a hint when it sees the
   403 page; anyone who needs `www.sec.gov` documents sets `SEC_USER_AGENT` with their own
-  contact. The repository default carries no email. The three form PDFs above were read once,
+  contact. The repository default carries no contact address. The three form PDFs above were read once,
   by hand, for this log; they are not fetched by the pipeline.
 - The client allows 2 requests per second per process, below the SEC ceiling, because other
   tools may share the same network address.
@@ -160,3 +161,40 @@ fallback (`make check-data` enforces this).
 - Some concepts are absent for some companies (for example, insurers do not report operating
   income or R&D under these concepts). Missing stays missing; nothing is imputed. Counts per
   attribute are in `RESULTS.md`.
+
+## 7. Field history retention (the "cannot be reconstructed" list)
+
+- **Source.** The Field Audit Trail implementation guide on developer.salesforce.com, for
+  example https://developer.salesforce.com/docs/platform/field-history-retention/guide/field-audit-trail.html
+  and https://developer.salesforce.com/docs/atlas.en-us.field_history_retention.meta/field_history_retention/field_audit_trail.htm.
+- **How it was checked.** Those pages answered HTTP 403 to automated fetches on 2026-12-08, so
+  the values below come from a web search of the same pages on that date. They are not
+  quoted. **Recheck by hand before relying on them.**
+- **Found.** Standard field history tracking covers up to 20 fields per object and keeps 18 to
+  24 months of history. The paid Field Audit Trail add-on covers more fields (the current
+  guide says up to 200 per object; older versions said 60) and keeps archived history until
+  deleted, readable through the API only. The spec assumed 20 fields and 18 to 24 months,
+  which matches the standard feature.
+- **Code.** The adapter counts deals created more than 18 and 24 months before the export and
+  prints them under "history that may be cut off by retention". It cannot tell whether an org
+  bought the add-on.
+
+## 8. OpportunityHistory fields
+
+- **Source.** The OpportunityHistory page of the Object Reference on developer.salesforce.com,
+  https://developer.salesforce.com/docs/atlas.en-us.object_reference.meta/object_reference/sforce_api_objects_opportunityhistory.htm.
+  Same 403 on 2026-12-08; values from a web search of that page on the same date. **Recheck by
+  hand.**
+- **Found.** The object holds the stage history of an opportunity: StageName, Amount,
+  CloseDate, Probability, ForecastCategory, ExpectedRevenue (computed from Amount and
+  Probability), CreatedDate, and OpportunityId. PrevAmount and PrevCloseDate were added in API
+  version 50.0, and rows saved before that release return null for them. A history row is
+  written when Amount, Probability, StageName, or CloseDate changes.
+- **Differences from the spec.** The spec lists PrevAmount and PrevCloseDate as part of the
+  stage log without the version caveat. The spec also treats ForecastCategory as tracked; it
+  is stored on each row, but a change to it alone does not appear to write a row.
+- **Code.** The SYNTHETIC ledger writes every column for every row. The adapter fills a blank
+  PrevCloseDate or PrevAmount from the same deal's previous history row (saved earlier, so no
+  later value is used) and says how many rows it filled. It reads ForecastCategory as of the
+  latest history row, and its report notes that a category change shows up only with the
+  next tracked change. ExpectedRevenue is listed as a computed field.
