@@ -2,6 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://example.invalid/backcast/deal_risk_case.schema.json",
   "title": "backcast deal risk case (one JSON object per line, SYNTHETIC)",
+  "description": "One backtest case per resolved SYNTHETIC deal, at one Monday decision point drawn at random from the Mondays the deal was open (ADR-001 calendar sampling; the as-of date is never chosen from the outcome). Every deal, signal, and outcome is SYNTHETIC; accounts are real SEC filers shown as pseudonyms. The file name carries no SYNTHETIC suffix because downstream readers depend on it; every record says is_synthetic.",
   "type": "object",
   "required": [
     "case_id",
@@ -16,24 +17,29 @@
   "additionalProperties": false,
   "properties": {
     "case_id": {
-      "type": "string"
+      "type": "string",
+      "description": "seed-opportunity-yyyymmdd."
     },
     "as_of": {
       "type": "string",
-      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+      "description": "Decision time t (Monday 09:00 New York, in UTC)."
     },
     "account_pseudonym": {
       "type": "string",
-      "pattern": "^Acct-\\d{2}$"
+      "pattern": "^Acct-\\d{2}$",
+      "description": "Masked account name. Reversible by design through cik."
     },
     "cik": {
       "type": "string",
-      "pattern": "^\\d{10}$"
+      "pattern": "^\\d{10}$",
+      "description": "SEC CIK of the real filer behind the pseudonym, so public facts can be re-fetched. The pseudonym is reversible by design. The deal and its outcome are fictional and say nothing about this company."
     },
     "facts": {
       "type": "array",
       "items": {
         "type": "object",
+        "description": "One fact as it was knowable at as_of (or later, for trap checks).",
         "required": [
           "fact_id",
           "kind",
@@ -46,7 +52,8 @@
         "properties": {
           "fact_id": {
             "type": "string",
-            "minLength": 1
+            "minLength": 1,
+            "description": "Stable fact id."
           },
           "kind": {
             "type": "string",
@@ -55,10 +62,12 @@
               "crm_signal",
               "sec_8k_item",
               "sec_xbrl_fact"
-            ]
+            ],
+            "description": "crm_* facts are SYNTHETIC; sec_* facts are real SEC EDGAR data."
           },
           "attribute_or_event": {
-            "type": "string"
+            "type": "string",
+            "description": "Field or event name."
           },
           "value": {
             "type": [
@@ -67,18 +76,22 @@
               "integer",
               "boolean",
               "null"
-            ]
+            ],
+            "description": "Value at known_at. Revenue is an index (prior-year period = 100)."
           },
           "known_at": {
             "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$",
+            "description": "UTC time the fact became knowable (SEC acceptance time, after-hours rule applied; CRM save time)."
           },
           "source_url": {
             "type": "string",
-            "pattern": "^(https://www\\.sec\\.gov/|synthetic://)"
+            "pattern": "^(https://www\\.sec\\.gov/|synthetic://)",
+            "description": "sec.gov link for real facts; synthetic:// for SYNTHETIC ones."
           }
         }
-      }
+      },
+      "description": "The as-of snapshot: every fact knowable at as_of."
     },
     "expected_flags": {
       "type": "array",
@@ -92,14 +105,17 @@
           "no_decision",
           "timing_slip"
         ]
-      }
+      },
+      "description": "Derived by rule, not hand-labeled: a visible-condition proxy for the SYNTHETIC generator's hazards. A code is expected when a condition visible in facts would raise that reason's weekly loss hazard to at least twice its base rate. competitor is never expected (the generator's competitor flag is hidden). RESULTS.md reports agreement with the generator's own hazard state."
     },
     "outcome": {
       "type": "string",
-      "pattern": "^(closed_won|slipped_out_of_period|closed_lost:(sponsor_left_or_absent|budget_or_priority_shift|competitor|no_decision|timing_slip))$"
+      "pattern": "^(closed_won|slipped_out_of_period|closed_lost:(sponsor_left_or_absent|budget_or_priority_shift|competitor|no_decision|timing_slip))$",
+      "description": "SYNTHETIC outcome, with the loss reason for a lost deal."
     },
     "is_synthetic": {
-      "const": true
+      "const": true,
+      "description": "Always true."
     }
   }
 }
