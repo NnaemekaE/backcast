@@ -29,7 +29,7 @@ from backcast.policies.base import POLICY_NAMES, evidence_validity, fact_known_a
 from backcast.public import PublicData, load_public
 from backcast.scoring.advice import action_indices, cells, contrast, estimate, fold_of, reward_model
 from backcast.scoring.warning import deal_hits, warning_metrics
-from backcast.snapshot import Snapshot, SnapshotBuilder, revenue_index_text
+from backcast.snapshot import Snapshot, SnapshotBuilder
 from backcast.taxonomy import (
     ACTION_CODES,
     ACTIONS,
@@ -41,6 +41,7 @@ from backcast.taxonomy import (
     OUTCOME_WON,
     PROPOSAL,
     TAXONOMY_VERSION,
+    expected_flag,
 )
 
 SEED = DEFAULT_SEED
@@ -428,7 +429,7 @@ def _fact_rows(snap: Snapshot, cited: set[str]) -> list[dict]:
     keep |= {
         f.fact_id for f in facts if f.kind == "sec_8k_item" and (snap.as_of - f.known_at).days <= 90
     }
-    masked = revenue_index_text(snap)
+    masked = revenue_change_text(snap)
     rows = []
     for f in sorted(facts, key=lambda x: (x.known_at, x.fact_id)):
         if f.fact_id not in keep:
@@ -440,6 +441,44 @@ def _fact_rows(snap: Snapshot, cited: set[str]) -> list[dict]:
         j["real"] = f.kind.startswith("sec_")
         rows.append(j)
     return rows
+
+
+def revenue_change_text(snap: Snapshot) -> dict[str, str]:
+    """Revenue facts on a card as a year-over-year change, never in dollars (dollar revenue
+    identifies large companies). The prior-year fact is the base of the change."""
+    rev = [f for f in snap.facts if f.kind == "sec_xbrl_fact"]
+    if len(rev) != 2 or not rev[0].value:
+        return {f.fact_id: "value withheld (no prior-year period known)" for f in rev}
+    change = 100.0 * (rev[1].value / rev[0].value - 1.0)
+    word = "down" if change < 0 else "up"
+    return {
+        rev[0].fact_id: "prior-year period (the base for the change)",
+        rev[1].fact_id: f"{word} {abs(change):.1f}% year over year",
+    }
+
+
+def card_verdict(kind: str, deal: pd.Series, strip: list[dict], t: pd.Timestamp) -> str:
+    """One plain sentence: why this card is an early warning, a miss, or a false alarm."""
+    out_at = pd.Timestamp(deal["outcome_at"])
+    code = expected_flag(deal["outcome"], deal["loss_reason"])
+    if kind == "false alarm":
+        days = int((out_at - t).days)
+        return f"Flagged {days} days before a win, so the flag was a false alarm."
+    label = LOSS_REASONS.get(code, str(code))
+    first = next((pd.Timestamp(s["t"], tz="UTC") for s in strip if code in s["flags"]), None)
+    if kind == "early warning":
+        days = int((out_at - t).days)
+        return (
+            f"{label} flagged {days} days before the loss, ahead of the "
+            f"{CARD_LEAD_DAYS}-day cutoff."
+        )
+    if first is None:
+        return f"{label} was never flagged before the loss."
+    days = int((out_at.normalize() - first).days)
+    return (
+        f"{label} first flagged {days} days before the loss, after the "
+        f"{CARD_LEAD_DAYS}-day cutoff, so it counts as a miss."
+    )
 
 
 def _card(run: Run, kind: str, opp: str, t: pd.Timestamp, name: str) -> dict:
@@ -476,6 +515,10 @@ def _card(run: Run, kind: str, opp: str, t: pd.Timestamp, name: str) -> dict:
         "outcome_reason": LOSS_REASONS.get(reason, "") if isinstance(reason, str) else "",
         "outcome_at": pd.Timestamp(deal["outcome_at"]).strftime("%Y-%m-%d"),
         "days_before_outcome": int((pd.Timestamp(deal["outcome_at"]) - t).days),
+        "cutoff": (pd.Timestamp(deal["outcome_at"]) - pd.Timedelta(days=CARD_LEAD_DAYS)).strftime(
+            "%Y-%m-%d"
+        ),
+        "verdict": card_verdict(kind, deal, strip, pd.Timestamp(t)),
         "strip": strip,
     }
 

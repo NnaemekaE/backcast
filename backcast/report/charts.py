@@ -10,8 +10,11 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from datetime import date
 
 from markupsafe import escape
+
+from backcast.taxonomy import LOSS_REASONS
 
 FONT = 'font-family="system-ui, -apple-system, Segoe UI, sans-serif"'
 SERIES = {"rules": "var(--series-1)", "naive": "var(--series-2)"}
@@ -23,6 +26,14 @@ def _t(x: float) -> str:
 
 def pct(v: float | None) -> str:
     return "n/a" if v is None else f"{100 * v:.0f}%"
+
+
+def signed(v: float | None, digits: int = 3) -> str:
+    """Signed fixed-point text; a value that rounds to zero prints as 0.000, never -0.000."""
+    if v is None:
+        return "n/a"
+    text = f"{v:+.{digits}f}"
+    return text[1:] if float(text) == 0 else text
 
 
 def nice_ticks(lo: float, hi: float, n: int = 5) -> list[float]:
@@ -101,10 +112,10 @@ def warning_chart(
                 'stroke="var(--surface-1)" stroke-width="2"/>'
             )
             out.append("</g>")
-        n_text = " / ".join(str(r["n"]) for r in rates)
+        # Both policies are scored on the same deals, so one n per category.
         out.append(
             f'<text x="0" y="{_t(cy + 17)}" fill="var(--text-secondary)" font-size="10">'
-            f"n = {n_text}</text>"
+            f"n = {rates[0]['n']} deals</text>"
         )
     out.append("</svg>")
     return "".join(out)
@@ -115,6 +126,7 @@ def dial_chart(dials: dict, policy: str = "rules") -> str:
     keys = sorted(dials, key=float)
     w, h, top, left, right, bottom = 400, 266, 36, 52, 108, 40
     x0, x1, y0, y1 = left, w - right, h - bottom, top
+    pad = 18  # keeps the offset series clear of the y tick labels
     lows, highs = [0.0], [0.0]
     for k in keys:
         c = dials[k][policy]["contrast"]
@@ -128,7 +140,7 @@ def dial_chart(dials: dict, policy: str = "rules") -> str:
     lo, hi = ticks[0], ticks[-1]
 
     def x(i: int) -> float:
-        return x0 + (x1 - x0) * i / max(len(keys) - 1, 1)
+        return x0 + pad + (x1 - x0 - 2 * pad) * i / max(len(keys) - 1, 1)
 
     def y(v: float) -> float:
         return y0 - (y0 - y1) * (v - lo) / (hi - lo)
@@ -183,9 +195,9 @@ def dial_chart(dials: dict, policy: str = "rules") -> str:
             if key != "truth" and con["inconclusive"]:
                 tip = f"{label}, dial {float(k):g}: inconclusive (ESS {con['ess']:.0f})"
             elif lo_ is None:
-                tip = f"{label}, dial {float(k):g}: {v:+.3f}"
+                tip = f"{label}, dial {float(k):g}: {signed(v)}"
             else:
-                tip = f"{label}, dial {float(k):g}: {v:+.3f} [{lo_:+.3f}, {hi_:+.3f}]"
+                tip = f"{label}, dial {float(k):g}: {signed(v)} [{signed(lo_)}, {signed(hi_)}]"
             out.append(f"<g><title>{escape(tip)}</title>")
             if lo_ is not None:
                 out.append(
@@ -204,42 +216,60 @@ def dial_chart(dials: dict, policy: str = "rules") -> str:
     return "".join(out)
 
 
-def strip_chart(strip: list[dict], outcome_label: str) -> str:
-    """Timeline of the deal's Monday decision points; flagged points filled."""
+def strip_chart(strip: list[dict], outcome_label: str, cutoff: str | None = None) -> str:
+    """Timeline of the deal's Monday decision points; flagged points filled. A tick marks the
+    warning cutoff (60 days before the outcome) when it falls inside the strip."""
     n = len(strip)
-    w, h, left, right = 300, 46, 8, 100
+    w, h, left, right = 300, 56, 8, 100
     x0, x1 = left, w - right
+    line_y = 28
 
-    def x(i: int) -> float:
+    def x(i: float) -> float:
         return x0 + (x1 - x0) * (i / max(n - 1, 1))
 
     out = [
         f'<svg viewBox="0 0 {w} {h}" width="100%" role="img" '
         f'aria-label="Decision timeline (SYNTHETIC deal)" {FONT} font-size="10">',
-        f'<line x1="{x0}" x2="{x1 + 14}" y1="18" y2="18" stroke="var(--axis)" stroke-width="1"/>',
+        f'<line x1="{x0}" x2="{x1 + 14}" y1="{line_y}" y2="{line_y}" stroke="var(--axis)" '
+        'stroke-width="1"/>',
     ]
+    if cutoff is not None and n > 1:
+        first = date.fromisoformat(strip[0]["t"])
+        pos = (date.fromisoformat(cutoff) - first).days / 7.0
+        if 0 <= pos <= n - 1:
+            cx = x(pos)
+            anchor = "end" if cx > (x0 + x1) / 2 else "start"
+            out.append(
+                f"<g><title>{escape(f'Warning cutoff: {cutoff}, 60 days before the outcome')}"
+                f'</title><line x1="{_t(cx)}" x2="{_t(cx)}" y1="12" y2="{line_y + 10}" '
+                'stroke="var(--critical)" stroke-width="1.5" stroke-dasharray="3 2"/>'
+                f'<text x="{_t(cx)}" y="9" text-anchor="{anchor}" '
+                'fill="var(--text-secondary)">60 days before outcome</text></g>'
+            )
     for i, s in enumerate(strip):
         flagged = bool(s["flags"])
-        tip = f"{s['t']}: " + (", ".join(s["flags"]) if flagged else "no flag")
+        names = ", ".join(LOSS_REASONS.get(c, c) for c in s["flags"])
+        tip = f"{s['t']}: " + (names if flagged else "no flag")
         fill = "var(--series-1)" if flagged else "var(--surface-1)"
         stroke = "var(--series-1)" if flagged else "var(--axis)"
         r = 4 if not s["selected"] else 5
         out.append(f"<g><title>{escape(tip)}</title>")
         if s["selected"]:
             out.append(
-                f'<circle cx="{_t(x(i))}" cy="18" r="9" fill="none" '
+                f'<circle cx="{_t(x(i))}" cy="{line_y}" r="9" fill="none" '
                 'stroke="var(--text-primary)" stroke-width="1.5"/>'
             )
         out.append(
-            f'<circle cx="{_t(x(i))}" cy="18" r="{r}" fill="{fill}" stroke="{stroke}" '
+            f'<circle cx="{_t(x(i))}" cy="{line_y}" r="{r}" fill="{fill}" stroke="{stroke}" '
             'stroke-width="1.5"/></g>'
         )
     out.append(
-        f'<rect x="{x1 + 14}" y="13" width="10" height="10" rx="2" '
+        f'<rect x="{x1 + 14}" y="{line_y - 5}" width="10" height="10" rx="2" '
         'fill="var(--text-primary)"/>'
-        f'<text x="{x1 + 30}" y="22" fill="var(--text-primary)">{escape(outcome_label)}</text>'
-        f'<text x="{x0}" y="40" fill="var(--text-secondary)">{escape(strip[0]["t"])}</text>'
-        f'<text x="{x1}" y="40" text-anchor="end" fill="var(--text-secondary)">'
+        f'<text x="{x1 + 30}" y="{line_y + 4}" fill="var(--text-primary)">'
+        f"{escape(outcome_label)}</text>"
+        f'<text x="{x0}" y="{h - 4}" fill="var(--text-secondary)">{escape(strip[0]["t"])}</text>'
+        f'<text x="{x1}" y="{h - 4}" text-anchor="end" fill="var(--text-secondary)">'
         f"{escape(strip[-1]['t'])}</text>"
     )
     out.append("</svg>")

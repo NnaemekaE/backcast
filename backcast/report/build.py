@@ -1,6 +1,7 @@
 """Render site/index.html from results/metrics.json (`make site`; `make results` calls it).
 
-The page is a pure function of metrics.json: a test re-renders it and compares bytes.
+The page is a pure function of metrics.json: tests/test_results_sync.py re-renders it and
+compares bytes. Every number on the page is also in RESULTS.md.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ from markupsafe import Markup
 
 from asofkit import ITEM_TITLES
 from backcast.policies.base import POLICY_NAMES
-from backcast.report.charts import dial_chart, pct, strip_chart, warning_chart
+from backcast.report.charts import dial_chart, pct, signed, strip_chart, warning_chart
 
 REPO = Path(__file__).resolve().parents[2]
 METRICS = REPO / "results" / "metrics.json"
@@ -63,12 +64,38 @@ def rate(r: dict) -> str:
     return f"{pct(r['est'])} [{pct(r['lo'])}, {pct(r['hi'])}] ({r['k']} of {r['n']})"
 
 
-def signed(v: float | None, digits: int = 3) -> str:
-    return "n/a" if v is None else f"{v:+.{digits}f}"
-
-
 def interval(c: dict) -> str:
     return f"{signed(c['est'])} [{signed(c['lo'])}, {signed(c['hi'])}]"
+
+
+def commit_note(w: dict, fmt=rate) -> str:
+    """One generated sentence on the Commit row, which is small by construction. RESULTS.md
+    prints the same sentence with its own rate format."""
+    r60 = w["rules"]["warning"]["recall"]["60"]["Commit"]
+    r30 = w["rules"]["warning"]["recall"]["30"]["Commit"]
+    f60 = w["rules"]["warning"]["false_alarm"]["60"]["Commit"]
+    lead = (
+        "No lost or slipped deal was in Commit 60 days before its outcome"
+        if not r60["n"]
+        else f"Only {r60['n']} lost or slipped deals were in Commit 60 days before the outcome"
+    )
+    return (
+        f"Commit row: deals reach Commit (the Negotiation stage) late. {lead}; at 30 days "
+        f"rules recall in Commit is {fmt(r30)}. The 60-day Commit false-alarm cell rests "
+        f"on {f60['n']} won deals, so its interval is wide."
+    )
+
+
+def covers(dials: dict, policy: str = "rules") -> dict:
+    """At how many dial settings each estimator's interval contains the simulator truth."""
+    out = {"n": len(dials)}
+    for key in ("naive", "ips", "dr"):
+        hits = 0
+        for d in dials.values():
+            c, t = d[policy]["contrast"][key], d[policy]["contrast_truth"]["est"]
+            hits += int(c["lo"] <= t <= c["hi"])
+        out[key] = hits
+    return out
 
 
 def fact_view(f: dict) -> dict:
@@ -87,7 +114,7 @@ def fact_view(f: dict) -> dict:
         code = attr.split("Item ", 1)[1].split(":", 1)[0]
         label = f"8-K Item {code}: {SHORT_ITEMS.get(code) or ITEM_TITLES.get(code, '')[:40]}"
     else:
-        label = attr.capitalize()  # revenue, shown as an index (see revenue_index_text)
+        label = attr.capitalize()  # revenue, shown as a year-over-year change, never dollars
     return {
         "known": f["known_at"][:10],
         "label": label,
@@ -102,25 +129,17 @@ def card_view(c: dict) -> dict:
     outcome = OUTCOME_TEXT.get(c["outcome"], c["outcome"])
     if c["outcome_reason"]:
         outcome += f": {c['outcome_reason']}"
+    facts = [fact_view(f) for f in c["facts"]]
     return {
         **c,
         "outcome_text": outcome,
-        "facts": [fact_view(f) for f in c["facts"]],
-        "strip_svg": Markup(strip_chart(c["strip"], OUTCOME_TEXT.get(c["outcome"], ""))),
+        "facts": facts,
+        "any_cited": any(f["cited"] for f in facts),
+        "strip_svg": Markup(
+            strip_chart(c["strip"], OUTCOME_TEXT.get(c["outcome"], ""), c.get("cutoff"))
+        ),
         "policy_label": POLICY_NAMES[c["policy"]],
     }
-
-
-def covers(dials: dict, policy: str = "rules") -> dict:
-    """At how many dial settings each estimator's interval contains the simulator truth."""
-    out = {"n": len(dials)}
-    for key in ("naive", "ips", "dr"):
-        hits = 0
-        for d in dials.values():
-            c, t = d[policy]["contrast"][key], d[policy]["contrast_truth"]["est"]
-            hits += int(c["lo"] <= t <= c["hi"])
-        out[key] = hits
-    return out
 
 
 def view(m: dict) -> dict:
@@ -141,9 +160,25 @@ def view(m: dict) -> dict:
                 "ips": "inconclusive" if c["inconclusive"] else interval(c["ips"]),
                 "truth": signed(d["contrast_truth"]["est"]),
                 "ess": f"{c['ess']:,.0f}",
-                "n": f"{c['n']:,}",
+                "did_idle": f"{c['n_did']:,} / {c['n_idle']:,}",
             }
         )
+    top = dials[max(dials, key=float)]["rules"]
+    advice_takeaway = (
+        f"At dial {float(max(dials, key=float)):g} the naive comparison says "
+        f"{signed(top['contrast']['naive']['est'])}; the simulator truth is "
+        f"{signed(top['contrast_truth']['est'])}; doubly robust says "
+        f"{signed(top['contrast']['dr']['est'])}."
+    )
+    rr = w["rules"]["warning"]
+    warn_takeaway = (
+        f"Rules warned on {rr['recall']['60']['All']['k']} of {rr['recall']['60']['All']['n']} "
+        "lost or slipped deals at least 60 days out, and flagged "
+        f"{rr['false_alarm']['60']['All']['k']} of {rr['false_alarm']['60']['All']['n']} wins "
+        "that early."
+    )
+    ex = m["exports"]
+    byo = m["byo_selfcheck"]
     warn_rows = []
     for p in POLICIES:
         for cat in ("Commit", "Best Case", "Pipeline", "All"):
@@ -182,9 +217,17 @@ def view(m: dict) -> dict:
             )
         ),
         "warn_rows": warn_rows,
+        "warn_takeaway": warn_takeaway,
+        "commit_note": commit_note(w),
         "dial_svg": Markup(dial_chart(dials)),
         "dial_rows": dial_rows,
+        "advice_takeaway": advice_takeaway,
         "covers": covers(dials),
+        "null": ex["null_effect"],
+        "null_lift": signed(ex["null_effect"]["naive_touched_vs_untouched_lift"]),
+        "null_positive": ex["null_effect_detail"]["runs_with_positive_lift"],
+        "byo_export": rate(byo["export_only_recall_60"]),
+        "byo_full": rate(byo["full_rules_recall_60"]),
         "llm": m["llm_policy"],
         "probe": m["contamination_probe"],
         "canary": lk["canaries"],

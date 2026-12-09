@@ -97,7 +97,10 @@ summary { cursor: pointer; color: var(--text-secondary); font-size: 12px; }
 .card h3 span { font-weight: 400; color: var(--text-secondary); }
 .kind { text-transform: uppercase; font-size: 11px; letter-spacing: 0.04em;
         color: var(--text-secondary); }
-.facts td { font-size: 11.5px; }
+.facts td, .facts th { font-size: 11.5px; }
+.facts td:first-child, .facts th:first-child { white-space: nowrap; }
+.verdict { font-weight: 600; }
+.takeaway { font-weight: 600; margin-top: 4px; }
 .cited { font-weight: 600; }
 .pending { border-left: 3px solid var(--axis); padding-left: 8px; margin-top: 8px; }
 footer { margin-top: 24px; font-size: 12px; color: var(--text-secondary); }
@@ -113,6 +116,7 @@ code { font-size: 12px; }
   <span class="tag">8-K items, acceptance times, XBRL values, sec.gov links: real</span>
   <span class="tag">Loss taxonomy and action list: DRAFT v0.1</span>
   <span class="tag">Numbers: MEASURED by <code>make results</code></span>
+  <span class="tag">Replay cards: ILLUSTRATIVE</span>
   <span class="tag">NOT A CLAIM about any vendor</span>
 </div>
 <p class="header-line">{{ header_line }}</p>
@@ -125,12 +129,13 @@ code { font-size: 12px; }
   {% endif %}
   <div>
     <p>{{ "{:,}".format(canary.planted) }} future-dated canaries planted at {{ canary.decisions_checked }} decision points.
-    {{ canary.leaked }} reached a feature, a policy output, a snapshot, or an LLM prompt.
+    {{ canary.leaked }} reached a feature, a policy output, a snapshot, or a rendered LLM prompt (built offline; no model called).
     All {{ "{:,}".format(canary.reachable_snapshots) }} became visible one second after their known time, so the check is not vacuous.</p>
-    <p class="small muted">Keying 8-K items on the report date instead of the acceptance time would have changed
-    {{ "{:,}".format(ablation.decisions_flags_changed) }} of {{ "{:,}".format(ablation.decisions) }} rules recommendations
-    and cited {{ ablation.shortcut_unknowable_citations }} filings before they were public
-    ({{ ablation.filings["items_seen_early_by_shortcut"] }} of {{ ablation.filings["items"] }} real filings would be read early;
+    <p class="small muted">Keying 8-K items on the report date instead of the acceptance time would have changed the flags
+    at {{ "{:,}".format(ablation.decisions_flags_changed) }} and the action at {{ "{:,}".format(ablation.decisions_action_changed) }}
+    of {{ "{:,}".format(ablation.decisions) }} SYNTHETIC decisions, and {{ ablation.shortcut_unknowable_citations }} of
+    {{ "{:,}".format(ablation.event_time["evidence_total"]) }} citations would have named a filing not yet public
+    ({{ ablation.filings["items_seen_early_by_shortcut"] }} of {{ ablation.filings["items"] }} real 8-K items would be read early;
     median gap {{ "%.1f"|format(ablation.filings["gap_days_median"]) }} days). The same canaries catch that shortcut:
     {{ "{:,}".format(canary_shortcut.leaked) }} leaks.</p>
   </div>
@@ -149,6 +154,8 @@ code { font-size: 12px; }
   </div>
   {{ recall_svg }}
   {{ fa_svg }}
+  <p class="small takeaway">{{ warn_takeaway }}</p>
+  <p class="small muted">{{ commit_note }}</p>
   <p class="small">Evidence validity (cited facts that were knowable at the decision time):
   {% for p in policies %}{{ labels[p] }} {{ "{:,}".format(evidence[p].valid) }} of {{ "{:,}".format(evidence[p].total) }} ({{ evidence[p].pct }}){% if not loop.last %}; {% endif %}{% endfor %}.</p>
   <p class="small pending">(c) LLM on the masked snapshot:
@@ -169,46 +176,66 @@ code { font-size: 12px; }
   <p class="small muted">Lift in the 30-day reward (stage advance or win, no push, no loss) from doing what the rules
   policy recommends instead of nothing, on the decisions where it recommends acting. Only the SYNTHETIC rep policy's
   logged probabilities make the honest estimate possible.</p>
+  <p class="small muted">Confounding dial: how much more often reps act on deals that are already healthy; 0 means reps
+  act regardless of deal health. Lift is in percentage points of decisions earning the 30-day reward: +0.10 means 10
+  more of every 100 such decisions earn it.</p>
   <div class="legend">
     <span><span class="key line" style="background: var(--text-primary)"></span>Simulator truth</span>
     <span><span class="key" style="background: var(--series-1)"></span>Doubly robust (uses logged probabilities)</span>
     <span><span class="key" style="background: var(--series-2)"></span>Naive (touched vs untouched)</span>
   </div>
   {{ dial_svg }}
+  <p class="small takeaway">{{ advice_takeaway }}</p>
   <p class="small">Interval check: the doubly robust interval contains the simulator truth at
   {{ covers.dr }} of {{ covers.n }} dial settings; the naive interval at {{ covers.naive }} of {{ covers.n }}.
   Without logged probabilities only the naive number exists.</p>
   <details>
     <summary>Table view</summary>
     <table>
-      <tr><th>Dial</th><th>Naive</th><th>IPS</th><th>Doubly robust</th><th class="num">Truth</th><th class="num">ESS</th><th class="num">Decisions</th></tr>
+      <tr><th>Dial</th><th>Naive</th><th>IPS</th><th>Doubly robust</th><th class="num">Truth</th><th class="num">ESS</th><th class="num">Did it / did nothing</th></tr>
       {% for r in dial_rows %}
-      <tr><td>{{ r.dial }}</td><td>{{ r.naive }}</td><td>{{ r.ips }}</td><td>{{ r.dr }}</td><td class="num">{{ r.truth }}</td><td class="num">{{ r.ess }}</td><td class="num">{{ r.n }}</td></tr>
+      <tr><td>{{ r.dial }}</td><td>{{ r.naive }}</td><td>{{ r.ips }}</td><td>{{ r.dr }}</td><td class="num">{{ r.truth }}</td><td class="num">{{ r.ess }}</td><td class="num">{{ r.did_idle }}</td></tr>
       {% endfor %}
     </table>
+    <p class="small muted">IPS: inverse propensity scoring. ESS: effective sample size. Did it / did nothing: decisions
+    where the rep took the recommended action, and where the rep did nothing.</p>
   </details>
+  <h3 style="margin-top: 14px">Null effect (SYNTHETIC)</h3>
+  <p class="small">With the tool's true effect set to {{ null.true_effect }}, the touched-versus-untouched comparison still
+  reported a relative win-rate lift of {{ null_lift }} on average across {{ null.n_runs }} runs (positive in
+  {{ null_positive }} of {{ null.n_runs }}). Naive attribution finds an effect that is not there.</p>
+  <h3>From a CRM export alone</h3>
+  <p class="small">Rules recall at 60 days on a SYNTHETIC export: {{ byo_export }} from the stage log alone, against
+  {{ byo_full }} with signals and real filings. The advice score cannot run on an export: it has no logged probabilities.</p>
 </section>
 </div>
 
-<h2>Three deal replays</h2>
-<p class="small muted">Each card rewinds one SYNTHETIC deal to a decision date and shows only what was knowable then.
-Accounts are masked; the real filer appears only through the sec.gov link marked "real filing".</p>
+<h2>Three deal replays <span class="tag">ILLUSTRATIVE</span></h2>
+<p class="small muted">Example output, not a performance claim. Each card rewinds one SYNTHETIC deal to a decision date and
+shows only what was knowable then. Chosen by a fixed rule in code, not by hand: the earliest qualifying decision for the
+early warning and the false alarm (preferring one that cites a real 8-K), and the lowest-numbered lost deal never flagged
+with its reason in time for the miss. Accounts are masked; the real filer appears only through the sec.gov link marked
+"real filing".</p>
 <div class="grid3">
 {% for c in cards %}
 <section class="box card">
-  <div class="kind">{{ c.kind }}</div>
-  <h3>{{ c.account }} <span>{{ c.sic_description }}</span></h3>
+  <div class="kind">ILLUSTRATIVE: {{ c.kind }}</div>
+  <h3>{{ c.account }} <span>{{ c.sic_description }} (SEC SIC title)</span></h3>
+  <p class="verdict">{{ c.verdict }}</p>
   <p class="small muted">SYNTHETIC deal {{ c.opportunity_id }}. Decision date t: {{ c.decision_time }}.</p>
   {{ c.strip_svg }}
-  <p class="small muted">Monday decision points; filled = a flag was raised; ringed = t.</p>
+  <p class="small muted">Monday decision points; filled = a flag was raised; ringed = t; dashed = 60 days before the outcome.</p>
   <h3>Knowable at t</h3>
   <table class="facts">
+    <tr><th>Known at</th><th>Fact</th><th>Value</th><th>Source</th></tr>
     {% for f in c.facts %}
     <tr{% if f.cited %} class="cited"{% endif %}><td>{{ f.known }}</td><td>{{ f.label }}</td><td>{{ f.value }}</td>
       <td>{% if f.real %}<a href="{{ f.url }}">real filing</a>{% else %}<span class="muted">SYNTHETIC</span>{% endif %}</td></tr>
     {% endfor %}
   </table>
+  {% if c.any_cited %}
   <p class="small muted">Bold rows are cited by the recommendation.</p>
+  {% endif %}
   <h3>Recommendation, {{ c.policy_label }}</h3>
   <p>{% if c.flags %}Flags: {{ c.flags|join(", ") }}. {% else %}No flag. {% endif %}Action: {{ c.action }}.</p>
   <h3>What the rep did (logged)</h3>
@@ -237,7 +264,8 @@ Accounts are masked; the real filer appears only through the sec.gov link marked
   <p>Numbers from <code>{{ prov.command }}</code> at git SHA <code>{{ prov.git_sha }}</code>, seed {{ prov.seed }},
   generated {{ prov.generated_utc }}. Model ids: {{ prov.model_ids }}. Tools: {{ prov.tools }}.</p>
   <p>Data: U.S. Securities and Exchange Commission, EDGAR (8-K items and XBRL facts, derived values). Every deal, rep,
-  action, and outcome is SYNTHETIC. Code: MIT. See README.md, RESULTS.md, DATA_CARD.md.</p>
+  action, and outcome is SYNTHETIC. Code: MIT. See <a href="../README.md">README.md</a>, <a href="../RESULTS.md">RESULTS.md</a>,
+  <a href="../DATA_CARD.md">DATA_CARD.md</a>.</p>
 </footer>
 </main>
 </div>

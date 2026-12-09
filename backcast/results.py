@@ -27,6 +27,7 @@ from backcast.policies.base import POLICY_NAMES
 from backcast.provenance import END, START, git_sha, tool_versions, utc_now
 from backcast.public import load_public
 from backcast.report import build as site
+from backcast.report.build import OUTCOME_TEXT
 from backcast.taxonomy import ACTIONS, LOSS_REASONS
 
 REPO = Path(__file__).resolve().parents[1]
@@ -183,7 +184,7 @@ def _warning(m: dict) -> list[str]:
     out += table(
         ["Policy", "Days", "Category", "Recall on lost or slipped", "False alarm on won"], rows
     )
-    out += ["", commit_note(w)]
+    out += ["", site.commit_note(w, rate)]
     rows = []
     for p in POLICIES:
         rr = w[p]["warning"]["recall_by_reason"]["60"]
@@ -233,23 +234,6 @@ def llm_clean_subset(llm: dict) -> str:
     return f"{head}: " + "; ".join(parts) + f"; unprobed {bp['decisions']['unprobed']} decisions."
 
 
-def commit_note(w: dict) -> str:
-    """One generated sentence on the Commit row, which is small by construction."""
-    r60 = w["rules"]["warning"]["recall"]["60"]["Commit"]
-    r30 = w["rules"]["warning"]["recall"]["30"]["Commit"]
-    f60 = w["rules"]["warning"]["false_alarm"]["60"]["Commit"]
-    lead = (
-        "No lost or slipped deal was in Commit 60 days before its outcome"
-        if not r60["n"]
-        else f"Only {r60['n']} lost or slipped deals were in Commit 60 days before the outcome"
-    )
-    return (
-        f"Commit row: deals reach Commit (the Negotiation stage) late. {lead}; at 30 days "
-        f"rules recall in Commit is {rate(r30)}. The 60-day Commit false-alarm cell rests "
-        f"on {f60['n']} won deals, so its interval is wide."
-    )
-
-
 def _advice(m: dict) -> list[str]:
     adv = m["advice"]
     out = [
@@ -257,10 +241,15 @@ def _advice(m: dict) -> list[str]:
         "### Advice score: can history tell you which advice works? (MEASURED on SYNTHETIC deals)",
         "",
         "Lift in the 30-day reward (ADR-002) from doing what the rules policy recommends "
-        "instead of nothing, on the decisions where it recommends acting. Truth comes from "
-        "rolling the simulator forward (Monte Carlo standard error in brackets). Intervals "
-        'are 95% cluster bootstraps over deals. "inconclusive" prints when the effective '
-        "sample size is under 100 or either arm has under 30 decisions.",
+        "instead of nothing, on the decisions where it recommends acting, in percentage points "
+        "of decisions earning the reward (+0.10 means 10 more of every 100). The confounding "
+        "dial sets how much more often reps act on deals that are already healthy (0: not at "
+        "all). Estimators: naive (touched versus untouched), IPS (inverse propensity scoring), "
+        "SNIPS (self-normalized IPS), and DR (doubly robust). Truth comes from rolling the "
+        "simulator forward (MC se: Monte Carlo standard error). ESS is the effective sample "
+        'size. Intervals are 95% cluster bootstraps over deals. "inconclusive" prints when '
+        "the ESS is under 100 or either arm has under 30 decisions. Did it / did nothing: "
+        "decisions where the rep took the recommended action, and where the rep did nothing.",
         "",
     ]
     rows = []
@@ -283,6 +272,13 @@ def _advice(m: dict) -> list[str]:
         ["Dial", "Naive", "IPS", "Doubly robust", "Truth (MC se)", "ESS", "Did it / did nothing"],
         rows,
     )
+    cv = site.covers(adv["dials"])
+    out += [
+        "",
+        f"Interval check: the doubly robust interval contains the simulator truth at {cv['dr']} "
+        f"of {cv['n']} dial settings, IPS at {cv['ips']} of {cv['n']}, and the naive interval "
+        f"at {cv['naive']} of {cv['n']}.",
+    ]
     out += [
         "",
         "Policy value: the mean 30-day reward when the policy's action replaces the rep's at "
@@ -356,7 +352,7 @@ def _leakage(m: dict) -> list[str]:
     c, cs = lk["canaries"], lk["canaries_event_date_pipeline"]
     ab, ts = lk["event_date_ablation"], lk["time_shuffle"]
     fl = ab["filings"]
-    out = ["", "### Leakage harness (MEASURED)", ""]
+    out = ["", "### Leakage harness (MEASURED; real filings, SYNTHETIC decisions)", ""]
     rows = [
         [
             "Canaries planted (4 per decision point)",
@@ -536,6 +532,84 @@ def _byo_and_exports(m: dict) -> list[str]:
     return out
 
 
+def _cards(m: dict) -> list[str]:
+    out = [
+        "",
+        "### Replay cards (ILLUSTRATIVE, SYNTHETIC deals)",
+        "",
+        "Example output, not a performance claim. Chosen by a fixed rule in code: the earliest "
+        "qualifying decision for the early warning and the false alarm (preferring one that "
+        "cites a real 8-K), and the lowest-numbered lost deal never flagged with its reason "
+        "in time for the miss. Every fact shown on the cards is listed in the appendix of "
+        "RESULTS.md.",
+        "",
+    ]
+    rows = []
+    for c in m["cards"]:
+        cited = sorted({f["fact_id"] for f in c["facts"] if f["cited"]})
+        outcome = OUTCOME_TEXT.get(c["outcome"], c["outcome"])
+        if c["outcome_reason"]:
+            outcome += f": {c['outcome_reason']}"
+        rows.append(
+            [
+                c["kind"],
+                c["opportunity_id"],
+                c["account"],
+                c["decision_time"],
+                ", ".join(c["flags"]) or "none",
+                c["action"],
+                f"{c['rep_did']} ({c['rep_probability']:.2f})",
+                f"{outcome}, {c['outcome_at']} ({c['days_before_outcome']} days after t)",
+                ", ".join(cited) or "none",
+            ]
+        )
+    out += table(
+        [
+            "Card",
+            "Deal",
+            "Account",
+            "t",
+            "Flags",
+            "Action",
+            "Rep did (logged probability)",
+            "Outcome",
+            "Cited facts",
+        ],
+        rows,
+    )
+    out += ["", "Verdicts: " + " ".join(f"{c['kind']}: {c['verdict']}" for c in m["cards"])]
+    return out
+
+
+def appendix(m: dict) -> str:
+    """Every fact row shown on the replay cards, so each value on the page traces here."""
+    out = [
+        "",
+        "## Appendix: facts shown on the replay cards (SYNTHETIC deals, real filings)",
+        "",
+        "Not copied into README.md. Rendered from results/metrics.json like the block above.",
+        "",
+    ]
+    rows = []
+    for c in m["cards"]:
+        for f in c["facts"]:
+            v = f["value"]
+            if isinstance(v, float) and v.is_integer():
+                v = int(v)
+            rows.append(
+                [
+                    c["kind"],
+                    f["known_at"][:10],
+                    f["attribute_or_event"],
+                    str(v),
+                    "yes" if f["cited"] else "",
+                    f["source_url"] if f["real"] else "SYNTHETIC",
+                ]
+            )
+    out += table(["Card", "Known at", "Fact", "Value", "Cited", "Source"], rows)
+    return "\n".join(out) + "\n"
+
+
 def results_block(m: dict) -> str:
     prov = m["provenance"]
     out = [
@@ -548,7 +622,8 @@ def results_block(m: dict) -> str:
         "",
     ]
     out += table(["Item", "Value"], m["public_inventory"])
-    out += _ledger(m) + _warning(m) + _advice(m) + _leakage(m) + _byo_and_exports(m)
+    out += _ledger(m) + _warning(m) + _advice(m) + _leakage(m) + _cards(m)
+    out += _byo_and_exports(m)
     return "\n".join(out)
 
 
@@ -580,7 +655,7 @@ def extract(text: str) -> str | None:
 
 
 def render_results(m: dict) -> str:
-    return header(m["provenance"]) + "\n" + wrap(results_block(m)) + "\n"
+    return header(m["provenance"]) + "\n" + wrap(results_block(m)) + "\n" + appendix(m)
 
 
 def sync_readme(block: str, readme: Path) -> None:
