@@ -342,3 +342,37 @@ def test_llm_score_splits_clean_and_identified_accounts(run, sampled) -> None:
     assert "clean" in text and "identified" in text and "pending" not in text
     pending = llm_clean_subset({"command": "make llm", "clean_subset_pending": True})
     assert "pending run" in pending
+
+
+def test_make_llm_stops_before_any_work_without_credentials(monkeypatch, capsys) -> None:
+    """No key: one plain line, exit 2, no ledger built, nothing written."""
+    import backcast.generator.ledger as ledger_mod
+
+    monkeypatch.setenv("BACKCAST_LLM_PROVIDER", "openai_compatible")
+    monkeypatch.setenv("BACKCAST_OPENAI_MODEL", "some-model")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+    def boom(*a, **k):
+        raise AssertionError("the ledger must not be built without credentials")
+
+    monkeypatch.setattr(ledger_mod, "generate", boom)
+    assert llm_policy.main(["--record"]) == 2
+    out = capsys.readouterr().out
+    assert "make llm needs credentials: set OPENAI_API_KEY" in out
+    assert "Nothing was called or written" in out
+
+
+def test_anthropic_credentials_check_makes_no_call(monkeypatch) -> None:
+    import anthropic
+
+    class NoCreds:
+        api_key = auth_token = credentials = None
+
+    class WithKey(NoCreds):
+        api_key = "test-key-not-real"
+
+    monkeypatch.setattr(anthropic, "Anthropic", NoCreds)
+    assert "ant auth login" in AnthropicMessages().credentials_error()
+    monkeypatch.setattr(anthropic, "Anthropic", WithKey)
+    assert AnthropicMessages().credentials_error() is None
+    assert AnthropicMessages(client=object()).credentials_error() is None

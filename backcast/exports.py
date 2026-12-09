@@ -31,7 +31,7 @@ import pandas as pd
 
 from backcast.generator.config import DEFAULT_SEED, GeneratorConfig, Hazards
 from backcast.generator.ledger import Ledger, generate
-from backcast.provenance import git_sha
+from backcast.provenance import git_sha, round_floats
 from backcast.public import PublicData, load_public
 from backcast.snapshot import SnapshotBuilder
 from backcast.taxonomy import OUTCOME_LOST, OUTCOME_SLIPPED, OUTCOME_WON, PROPOSAL, SOLUTION
@@ -434,26 +434,29 @@ def _dump(obj: object) -> str:
     return json.dumps(obj, indent=2, ensure_ascii=False) + "\n"
 
 
-def write(pub: PublicData | None = None, out: Path = EXPORTS, seed: int = DEFAULT_SEED) -> dict:
+def build(pub: PublicData | None = None, seed: int = DEFAULT_SEED) -> tuple[dict, dict]:
+    """(file path relative to exports/ -> text, summary for metrics.json). Writes nothing."""
     pub = pub or load_public()
     led = generate(GeneratorConfig(seed=seed), pub)
-    (out / "schemas").mkdir(parents=True, exist_ok=True)
     pts = case_points(led)
-    cases = deal_risk_cases(led, pub, pts)
-    with (out / "deal_risk_cases.jsonl").open("w", encoding="utf-8") as fh:
-        for c in cases:
-            fh.write(json.dumps(c, ensure_ascii=False, separators=(",", ":")) + "\n")
+    cases = round_floats(deal_risk_cases(led, pub, pts))
     ne, ne_detail = null_effect(pub)
-    (out / "null_effect.json").write_text(_dump(ne), "utf-8")
-    (out / "schemas" / "deal_risk_case.schema.json").write_text(_dump(CASE_SCHEMA), "utf-8")
-    (out / "schemas" / "null_effect.schema.json").write_text(_dump(NULL_SCHEMA), "utf-8")
+    ne, ne_detail = round_floats(ne), round_floats(ne_detail)
+    files = {
+        "deal_risk_cases.jsonl": "".join(
+            json.dumps(c, ensure_ascii=False, separators=(",", ":")) + "\n" for c in cases
+        ),
+        "null_effect.json": _dump(ne),
+        "schemas/deal_risk_case.schema.json": _dump(CASE_SCHEMA),
+        "schemas/null_effect.schema.json": _dump(NULL_SCHEMA),
+    }
     flags = pd.Series([f for c in cases for f in c["expected_flags"]]).value_counts()
     outcome_at = pts["opportunity_id"].map(led.deals.set_index("opportunity_id")["outcome_at"])
     days = (
         pd.to_datetime(outcome_at, utc=True) - pd.to_datetime(pts["decision_time"], utc=True)
     ).dt.total_seconds() / 86400.0
     elevated = hazard_elevated(led, pts["row"].to_numpy())
-    return {
+    summary = {
         "cases": len(cases),
         "cases_by_outcome": pd.Series([c["outcome"] for c in cases]).value_counts().to_dict(),
         "expected_flags": {k: int(v) for k, v in flags.sort_index().items()},
@@ -467,6 +470,16 @@ def write(pub: PublicData | None = None, out: Path = EXPORTS, seed: int = DEFAUL
         "null_effect": ne,
         "null_effect_detail": ne_detail,
     }
+    return files, summary
+
+
+def write(pub: PublicData | None = None, out: Path = EXPORTS, seed: int = DEFAULT_SEED) -> dict:
+    files, summary = build(pub, seed)
+    for rel, text in files.items():
+        path = out / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, "utf-8")
+    return summary
 
 
 def main() -> int:

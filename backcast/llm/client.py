@@ -67,6 +67,8 @@ class Provider(Protocol):
 
     def settings(self) -> dict: ...
 
+    def credentials_error(self) -> str | None: ...
+
     def complete(self, req: LLMRequest) -> LLMResponse: ...
 
 
@@ -119,6 +121,21 @@ class AnthropicMessages:
             kw["fallbacks"] = "default"
         return kw
 
+    def credentials_error(self) -> str | None:
+        """Why a call would fail for lack of credentials, or None. Makes no network call."""
+        if self._client is not None:
+            return None
+        import anthropic
+
+        try:
+            client = anthropic.Anthropic()
+        except Exception as exc:  # noqa: BLE001 (any construction failure is a config error)
+            return f"the Anthropic client could not start ({type(exc).__name__})"
+        if any(getattr(client, a, None) for a in ("api_key", "auth_token", "credentials")):
+            self._client = client
+            return None
+        return "no Anthropic credentials: run `ant auth login` or set ANTHROPIC_API_KEY"
+
     def complete(self, req: LLMRequest) -> LLMResponse:
         client = self._client
         if client is None:
@@ -159,6 +176,13 @@ class OpenAICompatible:
 
     def settings(self) -> dict:
         return {"base_url": self.base_url}
+
+    def credentials_error(self) -> str | None:
+        if not self.model:
+            return "set BACKCAST_OPENAI_MODEL to the model id to call"
+        if not self.api_key:
+            return "set OPENAI_API_KEY"
+        return None
 
     def payload(self, req: LLMRequest) -> dict:
         return {

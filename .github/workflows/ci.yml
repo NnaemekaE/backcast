@@ -2,19 +2,25 @@ name: ci
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   ci:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     env:
       # No secrets and no network access to SEC: everything runs on committed data.
       ASOFKIT_OFFLINE: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v7
         with:
           version: "0.5.28"
@@ -32,7 +38,9 @@ jobs:
           # repository. When the secret is not set, that one check is skipped.
           PRIVATE_TERMS: ${{ secrets.PRIVATE_TERMS }}
         run: make test
-      - name: README and RESULTS drift check
+      - name: README, RESULTS, and site drift check
         run: make drift
       - name: Offline data checks
         run: make check-data
+      - name: Recompute every number and compare with the commit
+        run: make results-check

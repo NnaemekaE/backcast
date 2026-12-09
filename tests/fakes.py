@@ -24,6 +24,9 @@ class FakeProvider:
     def settings(self) -> dict:
         return {"fake": True}
 
+    def credentials_error(self) -> str | None:
+        return None
+
     def complete(self, req: LLMRequest) -> LLMResponse:
         self.calls += 1
         if req.schema_name == "deal_recommendation":

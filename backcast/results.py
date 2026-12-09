@@ -24,7 +24,7 @@ from backcast import datacard, exports, synthetic
 from backcast.data.build import FILES
 from backcast.data.check import companies_with_502, sector_counts
 from backcast.policies.base import POLICY_NAMES
-from backcast.provenance import END, START, git_sha, tool_versions, utc_now
+from backcast.provenance import END, START, git_sha, round_floats, tool_versions, utc_now
 from backcast.public import load_public
 from backcast.report import build as site
 from backcast.report.build import OUTCOME_TEXT
@@ -679,14 +679,26 @@ def model_ids(m: dict) -> str:
     return f"{llm['provider']}: requested {llm['model_id']}, served {', '.join(served)}"
 
 
-def write(repo: Path = REPO) -> dict:
+def build(repo: Path = REPO, write_files: bool = True) -> tuple[dict, dict[str, str]]:
+    """Every number (metrics.json content) and the export files. With write_files, also
+    writes data/SYNTHETIC and exports/; without, writes nothing (for `make results-check`)."""
+    from backcast.generator.config import GeneratorConfig
+    from backcast.generator.ledger import generate
     from backcast.pipeline import SEED, compute
 
     sha = git_sha()
     pub = load_public()
     metrics, _ = compute(SEED, pub)
-    man = synthetic.write(pub)
-    ex = exports.write(pub)
+    if write_files:
+        man = synthetic.write(pub)
+    else:
+        man = synthetic.manifest(generate(GeneratorConfig(seed=SEED), pub))
+    files, ex = exports.build(pub)
+    if write_files:
+        for rel, text in files.items():
+            path = repo / "exports" / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, "utf-8")
     metrics["synthetic_manifest"] = {k: v["rows"] for k, v in man["tables"].items()}
     metrics["exports"] = ex
     metrics["public_inventory"] = public_inventory(repo / "data" / "public")
@@ -698,6 +710,13 @@ def write(repo: Path = REPO) -> dict:
         "tools": tool_versions(),
         "model_ids": model_ids(metrics),
     }
+    # Round once, before anything is written or rendered, so every output reads the same
+    # numbers and a last-bit difference between platforms changes no committed byte.
+    return round_floats(metrics), files
+
+
+def write(repo: Path = REPO) -> dict:
+    metrics, _ = build(repo, write_files=True)
     path = repo / "results" / "metrics.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(metrics, indent=1, ensure_ascii=False) + "\n", "utf-8")

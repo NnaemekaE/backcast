@@ -11,6 +11,7 @@ import pytest
 from backcast import exports
 from backcast.generator.config import GeneratorConfig
 from backcast.generator.ledger import generate
+from backcast.provenance import round_floats
 
 from repo_files import REPO
 
@@ -76,7 +77,7 @@ def test_cases_follow_the_contract(cases) -> None:
 
 
 def test_cases_regenerate_from_the_seeded_ledger(ledger, pub, cases) -> None:
-    fresh = json.loads(json.dumps(exports.deal_risk_cases(ledger, pub)))
+    fresh = json.loads(json.dumps(round_floats(exports.deal_risk_cases(ledger, pub))))
     assert fresh == cases, "exports/deal_risk_cases.jsonl is stale: run `make export`"
 
 

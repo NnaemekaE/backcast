@@ -12,10 +12,12 @@ import hashlib
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from backcast.generator.config import DEFAULT_SEED, GeneratorConfig
 from backcast.generator.ledger import Ledger, generate
+from backcast.provenance import SIG_DIGITS
 from backcast.public import PublicData
 
 REPO = Path(__file__).resolve().parents[1]
@@ -48,11 +50,27 @@ def manifest(led: Ledger) -> dict:
     }
 
 
+def round_sig(df: pd.DataFrame, sig: int = SIG_DIGITS) -> pd.DataFrame:
+    """Float columns rounded to `sig` significant digits, so a last-bit difference between
+    platforms does not change the committed Parquet bytes."""
+    out = df.copy()
+    for col in out.columns:
+        if pd.api.types.is_float_dtype(out[col]):
+            x = out[col].to_numpy(dtype=float, na_value=np.nan)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                mag = np.floor(np.log10(np.abs(x)))
+                mag = np.where(np.isfinite(mag), mag, 0.0)
+                scale = 10.0 ** (sig - 1 - mag)
+                r = np.round(x * scale) / scale
+            out[col] = np.where(np.isfinite(x) & (x != 0), r, x)
+    return out
+
+
 def write(pub: PublicData | None = None, out: Path = OUT, seed: int = DEFAULT_SEED) -> dict:
     led = generate(GeneratorConfig(seed=seed), pub)
     out.mkdir(parents=True, exist_ok=True)
     for name, df in led.tables().items():
-        df.to_parquet(out / file_name(name), index=False)
+        round_sig(df).to_parquet(out / file_name(name), index=False)
     man = manifest(led)
     (out / MANIFEST).write_text(json.dumps(man, indent=2) + "\n", "utf-8")
     return man

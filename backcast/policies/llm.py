@@ -26,7 +26,14 @@ import pandas as pd
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from backcast.calendar import iso
-from backcast.llm.client import CACHE_DIR, CachedLLM, JsonlCache, LLMRequest, provider_from_env
+from backcast.llm.client import (
+    CACHE_DIR,
+    CachedLLM,
+    JsonlCache,
+    LLMConfigError,
+    LLMRequest,
+    provider_from_env,
+)
 from backcast.policies.base import POLICY_COLUMNS, ordered
 from backcast.snapshot import Snapshot, SnapshotBuilder, revenue_index_text
 from backcast.taxonomy import (
@@ -229,15 +236,23 @@ def main(argv: list[str] | None = None) -> int:
     if not args.record:
         print("refusing to run without --record: this calls a paid API")
         return 2
+    # Check credentials before building anything, so a missing key fails in a second with
+    # one plain line, and nothing is called or written.
+    try:
+        provider = provider_from_env(args.provider)
+        problem = provider.credentials_error()
+    except LLMConfigError as exc:
+        problem = str(exc)
+    if problem:
+        print(f"make llm needs credentials: {problem}. Nothing was called or written.")
+        return 2
     from backcast.generator.ledger import generate
     from backcast.public import load_public
 
     pub = load_public()
     led = generate(pub=pub)
     builder = SnapshotBuilder(led.deals, led.stage_history, led.signals, pub)
-    llm = CachedLLM(
-        provider_from_env(args.provider), JsonlCache(CACHE_DIR / CACHE_FILE), record=True
-    )
+    llm = CachedLLM(provider, JsonlCache(CACHE_DIR / CACHE_FILE), record=True)
     idx = sample_decisions(led.action_log, led.deals)
     out = run(llm, builder, led.action_log, idx)
     print(out["status"].value_counts().to_string())

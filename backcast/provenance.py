@@ -50,7 +50,31 @@ def git_sha() -> str:
 
 
 def tool_versions() -> str:
-    return ", ".join([f"python {platform.python_version()}", *(f"{n} {version(n)}" for n in TOOLS)])
+    return ", ".join(
+        [
+            f"python {platform.python_version()}",
+            *(f"{n} {version(n)}" for n in TOOLS),
+            f"platform {platform.system()} {platform.machine()}",
+        ]
+    )
+
+
+SIG_DIGITS = 12
+
+
+def round_floats(obj: object, sig: int = SIG_DIGITS) -> object:
+    """Every float in a nested structure rounded to `sig` significant digits.
+
+    Floating-point results can differ in the last bit between platforms (macOS and Linux
+    builds of the same libraries). Rounding before writing keeps the committed bytes the same.
+    """
+    if isinstance(obj, float):
+        return float(f"{obj:.{sig}g}") if obj == obj and abs(obj) != float("inf") else obj
+    if isinstance(obj, dict):
+        return {k: round_floats(v, sig) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple)):
+        return [round_floats(v, sig) for v in obj]
+    return obj
 
 
 def utc_now() -> str:

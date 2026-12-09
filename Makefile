@@ -1,7 +1,7 @@
 # All targets run through uv with the locked environment (Python 3.12).
 UV_RUN := uv run --frozen
 
-.PHONY: sync lint format format-check test drift check-data verify data results synthetic export site llm byo fixtures ci
+.PHONY: sync lint format format-check test drift results-check check-data verify data results synthetic export site llm byo fixtures ci
 
 sync:
 	uv sync --locked
@@ -19,10 +19,17 @@ format-check:
 test:
 	ASOFKIT_OFFLINE=1 $(UV_RUN) pytest
 
-# README results block byte-identical to RESULTS.md; RESULTS.md, the README, exports, and
-# DATA_CARD.md parameters match results/metrics.json and the code. Also part of `make test`.
+# README results block byte-identical to RESULTS.md; RESULTS.md, site/index.html, the
+# README, exports, and DATA_CARD.md parameters match results/metrics.json and the code.
+# Also part of `make test`.
 drift:
 	ASOFKIT_OFFLINE=1 $(UV_RUN) pytest -q tests/test_results_sync.py
+
+# Offline, about three minutes: rerun the pipeline in memory (writes nothing) and compare
+# every number and export with the committed results/metrics.json and exports/, ignoring
+# provenance and last-bit float noise. Catches stale or hand-edited numbers.
+results-check:
+	ASOFKIT_OFFLINE=1 $(UV_RUN) python -m backcast.results_check
 
 check-data:
 	ASOFKIT_OFFLINE=1 $(UV_RUN) python -m backcast.data.check
@@ -45,9 +52,10 @@ results:
 synthetic:
 	ASOFKIT_OFFLINE=1 $(UV_RUN) python -m backcast.synthetic
 
-# exports/deal_risk_cases.jsonl, exports/null_effect.json, and their schemas.
-export:
-	ASOFKIT_OFFLINE=1 $(UV_RUN) python -m backcast.exports
+# exports/ is written by `make results`, together with results/metrics.json, which records
+# the same numbers. Writing exports alone would leave the two out of step, so this target is
+# an alias.
+export: results
 
 # Re-render site/index.html from results/metrics.json.
 site:
@@ -69,4 +77,4 @@ byo:
 fixtures:
 	ASOFKIT_OFFLINE=1 $(UV_RUN) python scripts/trim_fixtures.py
 
-ci: lint format-check test drift check-data
+ci: lint format-check test drift check-data results-check
