@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/backcast/deal_risk_case.schema.json",
+  "title": "backcast deal risk case (one JSON object per line, SYNTHETIC)",
+  "type": "object",
+  "required": [
+    "case_id",
+    "as_of",
+    "account_pseudonym",
+    "cik",
+    "facts",
+    "expected_flags",
+    "outcome",
+    "is_synthetic"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "case_id": {
+      "type": "string"
+    },
+    "as_of": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+    },
+    "account_pseudonym": {
+      "type": "string",
+      "pattern": "^Acct-\\d{2}$"
+    },
+    "cik": {
+      "type": "string",
+      "pattern": "^\\d{10}$"
+    },
+    "facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "fact_id",
+          "kind",
+          "attribute_or_event",
+          "value",
+          "known_at",
+          "source_url"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "fact_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "crm_opportunity_history",
+              "crm_signal",
+              "sec_8k_item",
+              "sec_xbrl_fact"
+            ]
+          },
+          "attribute_or_event": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "string",
+              "number",
+              "integer",
+              "boolean",
+              "null"
+            ]
+          },
+          "known_at": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$"
+          },
+          "source_url": {
+            "type": "string",
+            "pattern": "^(https://www\\.sec\\.gov/|synthetic://)"
+          }
+        }
+      }
+    },
+    "expected_flags": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "enum": [
+          "sponsor_left_or_absent",
+          "budget_or_priority_shift",
+          "competitor",
+          "no_decision",
+          "timing_slip"
+        ]
+      }
+    },
+    "outcome": {
+      "type": "string",
+      "pattern": "^(closed_won|slipped_out_of_period|closed_lost:(sponsor_left_or_absent|budget_or_priority_shift|competitor|no_decision|timing_slip))$"
+    },
+    "is_synthetic": {
+      "const": true
+    }
+  }
+}

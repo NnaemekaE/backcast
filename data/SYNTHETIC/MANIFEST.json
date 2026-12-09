@@ -1,0 +1,60 @@
+{
+  "label": "SYNTHETIC",
+  "seed": 20240101,
+  "generator": {
+    "seed": 20240101,
+    "n_opportunities": 300,
+    "created_from": "2024-01-01",
+    "created_to": "2025-06-30",
+    "horizon": "2025-12-31",
+    "logging_policy": "rep",
+    "confounding_dial": 0.5,
+    "dial_strength": 1.2,
+    "epsilon": 0.05,
+    "tool_exposure_switch": true,
+    "tool_effect_logodds": 0.25,
+    "tool_dial_strength": 1.5
+  },
+  "tables": {
+    "accounts": {
+      "file": "accounts_SYNTHETIC.parquet",
+      "rows": 30,
+      "sha256": "23b144fc0aa70e5078069128250add1860d16b74d3b89bfd97f3bba13b5254c1"
+    },
+    "deals": {
+      "file": "deals_SYNTHETIC.parquet",
+      "rows": 300,
+      "sha256": "c9a460498653cd9d38e3f6532bd6a5b6ca794e3bf61c368cf0e373756a377ff7"
+    },
+    "stage_history": {
+      "file": "stage_history_SYNTHETIC.parquet",
+      "rows": 1662,
+      "sha256": "228f723af5cf6657e8adf855f3581fc05df5d164016cd169f2f3992238b53ca1"
+    },
+    "signals": {
+      "file": "signals_SYNTHETIC.parquet",
+      "rows": 2192,
+      "sha256": "d3914f5911b96f72fb98a5e6d7c154070885d82666ab63edcf38698ce9d0b16a"
+    },
+    "action_log": {
+      "file": "action_log_SYNTHETIC.parquet",
+      "rows": 5598,
+      "sha256": "7309c51adb98d22bf958088ed96e115460ddefc19c9aad3097a81b1e5f974da7"
+    },
+    "decision_outcomes": {
+      "file": "decision_outcomes_SYNTHETIC.parquet",
+      "rows": 5598,
+      "sha256": "d2cfaac55fb3887eff4f1c35ed9b7a45b20c818f4b71986524ee7c758eff2c79"
+    },
+    "latent_truth": {
+      "file": "latent_truth_SYNTHETIC.parquet",
+      "rows": 300,
+      "sha256": "efaedc2d4ff34072ca126dfb4556eace5f1ac2edcba996fd4da4c2d57b1d6442"
+    },
+    "truth_table": {
+      "file": "truth_table_SYNTHETIC.parquet",
+      "rows": 11,
+      "sha256": "23333cfc82dd3de0e6ba950e6a076139d12888fc177cb364dd95ffde2c994ddf"
+    }
+  }
+}

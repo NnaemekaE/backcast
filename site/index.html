@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Backtest scorecard. Deals SYNTHETIC; public events real.</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --page: #f9f9f9;
+  --surface-1: #ffffff;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --grid: #e7e7e7;
+  --axis: #c2c2c2;
+  --border: rgba(11, 11, 11, 0.10);
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --good: #006c10;
+  --critical: #dc3c3d;
+  --label-bg: #efefef;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --page: #0b0b0b;
+    --surface-1: #191919;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --grid: #303030;
+    --axis: #474747;
+    --border: rgba(255, 255, 255, 0.10);
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --good: #53c556;
+    --critical: #eb6263;
+    --label-bg: #383838;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --page: #0b0b0b;
+  --surface-1: #191919;
+  --text-primary: #efefef;
+  --text-secondary: #9c9c9c;
+  --grid: #303030;
+  --axis: #474747;
+  --border: rgba(255, 255, 255, 0.10);
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --good: #53c556;
+  --critical: #eb6263;
+  --label-bg: #383838;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.viz-root {
+  background: var(--page);
+  color: var(--text-primary);
+  font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  min-height: 100vh;
+  padding: 24px 16px 48px;
+}
+main { max-width: 1120px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 16px; margin: 0 0 4px; }
+h3 { font-size: 14px; margin: 0 0 6px; }
+p { margin: 0 0 8px; }
+a { color: var(--series-1); }
+.muted { color: var(--text-secondary); }
+.small { font-size: 12px; }
+.labels { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.tag { background: var(--label-bg); border-radius: 4px; padding: 1px 8px; font-size: 12px; }
+.header-line { font-size: 17px; margin: 12px 0 16px; max-width: 860px; }
+.box {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 16px;
+}
+.banner { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 16px; }
+.banner .icon { font-weight: 700; color: var(--good); white-space: nowrap; }
+.banner .icon.bad { color: var(--critical); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 16px; }
+@media (max-width: 900px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; margin: 6px 0 4px; }
+.key { display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+       margin-right: 5px; vertical-align: -1px; }
+.key.line { width: 16px; height: 2px; border-radius: 1px; vertical-align: 3px; }
+table { border-collapse: collapse; width: 100%; font-size: 12px; }
+th, td { text-align: left; padding: 3px 6px 3px 0; border-bottom: 1px solid var(--grid);
+         vertical-align: top; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+details { margin-top: 8px; }
+summary { cursor: pointer; color: var(--text-secondary); font-size: 12px; }
+.card h3 span { font-weight: 400; color: var(--text-secondary); }
+.kind { text-transform: uppercase; font-size: 11px; letter-spacing: 0.04em;
+        color: var(--text-secondary); }
+.facts td { font-size: 11.5px; }
+.cited { font-weight: 600; }
+.pending { border-left: 3px solid var(--axis); padding-left: 8px; margin-top: 8px; }
+footer { margin-top: 24px; font-size: 12px; color: var(--text-secondary); }
+code { font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="viz-root">
+<main>
+<h1>Backtest scorecard. Deals SYNTHETIC; public events real.</h1>
+<div class="labels">
+  <span class="tag">Deals, reps, actions, outcomes: SYNTHETIC</span>
+  <span class="tag">8-K items, acceptance times, XBRL values, sec.gov links: real</span>
+  <span class="tag">Loss taxonomy and action list: DRAFT v0.1</span>
+  <span class="tag">Numbers: MEASURED by <code>make results</code></span>
+  <span class="tag">NOT A CLAIM about any vendor</span>
+</div>
+<p class="header-line">A next best action makes two claims: this deal is in trouble, and here is what to do. History can grade the first today. The second needs one logging decision.</p>
+
+<section class="box banner" aria-label="Leakage check">
+  <div class="icon">&#10003; Leakage check passed</div>
+  <div>
+    <p>800 future-dated canaries planted at 200 decision points.
+    0 reached a feature, a policy output, a snapshot, or an LLM prompt.
+    All 800 became visible one second after their known time, so the check is not vacuous.</p>
+    <p class="small muted">Keying 8-K items on the report date instead of the acceptance time would have changed
+    199 of 5,598 rules recommendations
+    and cited 43 filings before they were public
+    (91 of 206 real filings would be read early;
+    median gap 1.7 days). The same canaries catch that shortcut:
+    1,117 leaks.</p>
+  </div>
+</section>
+
+<div class="grid2">
+<section class="box" aria-labelledby="warn-h">
+  <h2 id="warn-h">Did it warn in time?</h2>
+  <p class="small muted">A flag matching the eventual loss reason, raised at a decision point at least 60 days before
+  the deal closed or slipped (recall), and any flag at least 60 days before a win (false alarm).
+  Split by the forecast category the deal carried 60 days out. 95% bootstrap intervals over deals.</p>
+  <div class="legend">
+    <span><span class="key" style="background: var(--series-1)"></span>(b) Transparent rules</span>
+    <span><span class="key" style="background: var(--series-2)"></span>(a) Copy what preceded wins</span>
+  </div>
+  <svg viewBox="0 0 360 232" width="100%" role="img" aria-label="Recall on lost or slipped deals (SYNTHETIC)" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="11"><text x="0" y="14" fill="var(--text-primary)" font-size="12" font-weight="600">Recall on lost or slipped deals (SYNTHETIC)</text><line x1="92.0" x2="92.0" y1="28" y2="206" stroke="var(--grid)" stroke-width="1"/><text x="92.0" y="220" text-anchor="middle" fill="var(--text-secondary)">0%</text><line x1="155.0" x2="155.0" y1="28" y2="206" stroke="var(--grid)" stroke-width="1"/><text x="155.0" y="220" text-anchor="middle" fill="var(--text-secondary)">25%</text><line x1="218.0" x2="218.0" y1="28" y2="206" stroke="var(--grid)" stroke-width="1"/><text x="218.0" y="220" text-anchor="middle" fill="var(--text-secondary)">50%</text><line x1="281.0" x2="281.0" y1="28" y2="206" stroke="var(--grid)" stroke-width="1"/><text x="281.0" y="220" text-anchor="middle" fill="var(--text-secondary)">75%</text><line x1="344.0" x2="344.0" y1="28" y2="206" stroke="var(--grid)" stroke-width="1"/><text x="344.0" y="220" text-anchor="middle" fill="var(--text-secondary)">100%</text><text x="0" y="59.0" fill="var(--text-primary)">Commit</text><text x="98.0" y="59.0" fill="var(--text-secondary)">no eligible deals</text><text x="0" y="72.0" fill="var(--text-secondary)" font-size="10">n = 0</text><text x="0" y="101.0" fill="var(--text-primary)">Best Case</text><g><title>(b) Transparent rules, Best Case: 45% [18%, 73%], 5 of 11 deals</title><rect x="92.0" y="85.0" width="252.0" height="12" fill="transparent"/><line x1="137.8" x2="275.3" y1="91.0" y2="91.0" stroke="var(--series-1)" stroke-width="2" stroke-linecap="round"/><circle cx="206.5" cy="91.0" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g><g><title>(a) Copy what preceded wins, Best Case: 45% [18%, 73%], 5 of 11 deals</title><rect x="92.0" y="97.0" width="252.0" height="12" fill="transparent"/><line x1="137.8" x2="275.3" y1="103.0" y2="103.0" stroke="var(--series-2)" stroke-width="2" stroke-linecap="round"/><circle cx="206.5" cy="103.0" r="4.5" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g><text x="0" y="114.0" fill="var(--text-secondary)" font-size="10">n = 11 / 11</text><text x="0" y="143.0" fill="var(--text-primary)">Pipeline</text><g><title>(b) Transparent rules, Pipeline: 34% [26%, 43%], 31 of 90 deals</title><rect x="92.0" y="127.0" width="252.0" height="12" fill="transparent"/><line x1="156.4" x2="201.2" y1="133.0" y2="133.0" stroke="var(--series-1)" stroke-width="2" stroke-linecap="round"/><circle cx="178.8" cy="133.0" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g><g><title>(a) Copy what preceded wins, Pipeline: 37% [28%, 47%], 33 of 90 deals</title><rect x="92.0" y="139.0" width="252.0" height="12" fill="transparent"/><line x1="162.0" x2="209.6" y1="145.0" y2="145.0" stroke="var(--series-2)" stroke-width="2" stroke-linecap="round"/><circle cx="184.4" cy="145.0" r="4.5" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g><text x="0" y="156.0" fill="var(--text-secondary)" font-size="10">n = 90 / 90</text><text x="0" y="185.0" fill="var(--text-primary)" font-weight="600">All</text><g><title>(b) Transparent rules, All: 36% [27%, 46%], 36 of 101 deals</title><rect x="92.0" y="169.0" width="252.0" height="12" fill="transparent"/><line x1="159.4" x2="206.8" y1="175.0" y2="175.0" stroke="var(--series-1)" stroke-width="2" stroke-linecap="round"/><circle cx="181.8" cy="175.0" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g><g><title>(a) Copy what preceded wins, All: 38% [29%, 47%], 38 of 101 deals</title><rect x="92.0" y="181.0" width="252.0" height="12" fill="transparent"/><line x1="164.4" x2="209.3" y1="187.0" y2="187.0" stroke="var(--series-2)" stroke-width="2" stroke-linecap="round"/><circle cx="186.8" cy="187.0" r="4.5" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g><text x="0" y="198.0" fill="var(--text-secondary)" font-size="10">n = 101 / 101</text></svg>
+  <svg viewBox="0 0 360 232" width="100%" role="img" aria-label="False alarms on won deals (SYNTHETIC)" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="11"><text x="0" y="14" fill="var(--text-primary)" font-size="12" font-weight="600">False alarms on won deals (SYNTHETIC)</text><line x1="92.0" x2="92.0" y1="28" y2="206" stroke="var(--grid)" stroke-width="1"/><text x="92.0" y="220" text-anchor="middle" fill="var(--text-secondary)">0%</text><line x1="155.0" x2="155.0" y1="28" y2="206" stroke="var(--grid)" stroke-width="1"/><text x="155.0" y="220" text-anchor="middle" fill="var(--text-secondary)">25%</text><line x1="218.0" x2="218.0" y1="28" y2="206" stroke="var(--grid)" stroke-width="1"/><text x="218.0" y="220" text-anchor="middle" fill="var(--text-secondary)">50%</text><line x1="281.0" x2="281.0" y1="28" y2="206" stroke="var(--grid)" stroke-width="1"/><text x="281.0" y="220" text-anchor="middle" fill="var(--text-secondary)">75%</text><line x1="344.0" x2="344.0" y1="28" y2="206" stroke="var(--grid)" stroke-width="1"/><text x="344.0" y="220" text-anchor="middle" fill="var(--text-secondary)">100%</text><text x="0" y="59.0" fill="var(--text-primary)">Commit</text><g><title>(b) Transparent rules, Commit: 100% [100%, 100%], 11 of 11 deals</title><rect x="92.0" y="43.0" width="252.0" height="12" fill="transparent"/><line x1="344.0" x2="344.0" y1="49.0" y2="49.0" stroke="var(--series-1)" stroke-width="2" stroke-linecap="round"/><circle cx="344.0" cy="49.0" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g><g><title>(a) Copy what preceded wins, Commit: 100% [100%, 100%], 11 of 11 deals</title><rect x="92.0" y="55.0" width="252.0" height="12" fill="transparent"/><line x1="344.0" x2="344.0" y1="61.0" y2="61.0" stroke="var(--series-2)" stroke-width="2" stroke-linecap="round"/><circle cx="344.0" cy="61.0" r="4.5" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g><text x="0" y="72.0" fill="var(--text-secondary)" font-size="10">n = 11 / 11</text><text x="0" y="101.0" fill="var(--text-primary)">Best Case</text><g><title>(b) Transparent rules, Best Case: 96% [89%, 100%], 26 of 27 deals</title><rect x="92.0" y="85.0" width="252.0" height="12" fill="transparent"/><line x1="316.0" x2="344.0" y1="91.0" y2="91.0" stroke="var(--series-1)" stroke-width="2" stroke-linecap="round"/><circle cx="334.7" cy="91.0" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g><g><title>(a) Copy what preceded wins, Best Case: 74% [56%, 89%], 20 of 27 deals</title><rect x="92.0" y="97.0" width="252.0" height="12" fill="transparent"/><line x1="232.0" x2="316.0" y1="103.0" y2="103.0" stroke="var(--series-2)" stroke-width="2" stroke-linecap="round"/><circle cx="278.7" cy="103.0" r="4.5" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g><text x="0" y="114.0" fill="var(--text-secondary)" font-size="10">n = 27 / 27</text><text x="0" y="143.0" fill="var(--text-primary)">Pipeline</text><g><title>(b) Transparent rules, Pipeline: 52% [43%, 61%], 58 of 112 deals</title><rect x="92.0" y="127.0" width="252.0" height="12" fill="transparent"/><line x1="200.0" x2="245.0" y1="133.0" y2="133.0" stroke="var(--series-1)" stroke-width="2" stroke-linecap="round"/><circle cx="222.5" cy="133.0" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g><g><title>(a) Copy what preceded wins, Pipeline: 88% [81%, 94%], 98 of 112 deals</title><rect x="92.0" y="139.0" width="252.0" height="12" fill="transparent"/><line x1="296.8" x2="328.2" y1="145.0" y2="145.0" stroke="var(--series-2)" stroke-width="2" stroke-linecap="round"/><circle cx="312.5" cy="145.0" r="4.5" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g><text x="0" y="156.0" fill="var(--text-secondary)" font-size="10">n = 112 / 112</text><text x="0" y="185.0" fill="var(--text-primary)" font-weight="600">All</text><g><title>(b) Transparent rules, All: 63% [56%, 71%], 95 of 150 deals</title><rect x="92.0" y="169.0" width="252.0" height="12" fill="transparent"/><line x1="233.1" x2="270.1" y1="175.0" y2="175.0" stroke="var(--series-1)" stroke-width="2" stroke-linecap="round"/><circle cx="251.6" cy="175.0" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g><g><title>(a) Copy what preceded wins, All: 86% [81%, 91%], 129 of 150 deals</title><rect x="92.0" y="181.0" width="252.0" height="12" fill="transparent"/><line x1="295.3" x2="322.2" y1="187.0" y2="187.0" stroke="var(--series-2)" stroke-width="2" stroke-linecap="round"/><circle cx="308.7" cy="187.0" r="4.5" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g><text x="0" y="198.0" fill="var(--text-secondary)" font-size="10">n = 150 / 150</text></svg>
+  <p class="small">Evidence validity (cited facts that were knowable at the decision time):
+(b) Transparent rules 6,999 of 6,999 (100%); (a) Copy what preceded wins 7,236 of 7,236 (100%).</p>
+  <p class="small pending">(c) LLM on the masked snapshot:
+pending run (<code>make llm</code>). 300 decision points sampled; no model has been called.</p>
+  <details>
+    <summary>Table view</summary>
+    <table>
+      <tr><th>Policy</th><th>Category</th><th>Recall, 60 days</th><th>False alarm, 60 days</th></tr>
+      <tr><td>(b) Transparent rules</td><td>Commit</td><td>no eligible deals</td><td>100% [100%, 100%] (11 of 11)</td></tr>
+      <tr><td>(b) Transparent rules</td><td>Best Case</td><td>45% [18%, 73%] (5 of 11)</td><td>96% [89%, 100%] (26 of 27)</td></tr>
+      <tr><td>(b) Transparent rules</td><td>Pipeline</td><td>34% [26%, 43%] (31 of 90)</td><td>52% [43%, 61%] (58 of 112)</td></tr>
+      <tr><td>(b) Transparent rules</td><td>All</td><td>36% [27%, 46%] (36 of 101)</td><td>63% [56%, 71%] (95 of 150)</td></tr>
+      <tr><td>(a) Copy what preceded wins</td><td>Commit</td><td>no eligible deals</td><td>100% [100%, 100%] (11 of 11)</td></tr>
+      <tr><td>(a) Copy what preceded wins</td><td>Best Case</td><td>45% [18%, 73%] (5 of 11)</td><td>74% [56%, 89%] (20 of 27)</td></tr>
+      <tr><td>(a) Copy what preceded wins</td><td>Pipeline</td><td>37% [28%, 47%] (33 of 90)</td><td>88% [81%, 94%] (98 of 112)</td></tr>
+      <tr><td>(a) Copy what preceded wins</td><td>All</td><td>38% [29%, 47%] (38 of 101)</td><td>86% [81%, 91%] (129 of 150)</td></tr>
+    </table>
+  </details>
+</section>
+
+<section class="box" aria-labelledby="advice-h">
+  <h2 id="advice-h">Can history tell you which advice works?</h2>
+  <p class="small muted">Lift in the 30-day reward (stage advance or win, no push, no loss) from doing what the rules
+  policy recommends instead of nothing, on the decisions where it recommends acting. Only the SYNTHETIC rep policy's
+  logged probabilities make the honest estimate possible.</p>
+  <div class="legend">
+    <span><span class="key line" style="background: var(--text-primary)"></span>Simulator truth</span>
+    <span><span class="key" style="background: var(--series-1)"></span>Doubly robust (uses logged probabilities)</span>
+    <span><span class="key" style="background: var(--series-2)"></span>Naive (touched vs untouched)</span>
+  </div>
+  <svg viewBox="0 0 400 266" width="100%" role="img" aria-label="Lift of the recommended action by confounding dial (SYNTHETIC)" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="11"><text x="0" y="14" fill="var(--text-primary)" font-size="12" font-weight="600">Lift of the recommended action by confounding dial (SYNTHETIC)</text><line x1="52" x2="292" y1="226.0" y2="226.0" stroke="var(--grid)" stroke-width="1"/><text x="46" y="230.0" text-anchor="end" fill="var(--text-secondary)">-0.10</text><line x1="52" x2="292" y1="178.5" y2="178.5" stroke="var(--axis)" stroke-width="1"/><text x="46" y="182.5" text-anchor="end" fill="var(--text-secondary)">0</text><line x1="52" x2="292" y1="131.0" y2="131.0" stroke="var(--grid)" stroke-width="1"/><text x="46" y="135.0" text-anchor="end" fill="var(--text-secondary)">+0.10</text><line x1="52" x2="292" y1="83.5" y2="83.5" stroke="var(--grid)" stroke-width="1"/><text x="46" y="87.5" text-anchor="end" fill="var(--text-secondary)">+0.20</text><line x1="52" x2="292" y1="36.0" y2="36.0" stroke="var(--grid)" stroke-width="1"/><text x="46" y="40.0" text-anchor="end" fill="var(--text-secondary)">+0.30</text><text x="52.0" y="242" text-anchor="middle" fill="var(--text-secondary)">0</text><text x="172.0" y="242" text-anchor="middle" fill="var(--text-secondary)">0.5</text><text x="292.0" y="242" text-anchor="middle" fill="var(--text-secondary)">1</text><text x="172.0" y="262" text-anchor="middle" fill="var(--text-secondary)">confounding dial</text><path d="M52.0,163.2 L172.0,165.0 L292.0,165.1" fill="none" stroke="var(--text-primary)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><g><title>Simulator truth, dial 0: +0.032</title><circle cx="52.0" cy="163.2" r="4.5" fill="var(--text-primary)" stroke="var(--surface-1)" stroke-width="2"/></g><g><title>Simulator truth, dial 0.5: +0.028</title><circle cx="172.0" cy="165.0" r="4.5" fill="var(--text-primary)" stroke="var(--surface-1)" stroke-width="2"/></g><g><title>Simulator truth, dial 1: +0.028</title><circle cx="292.0" cy="165.1" r="4.5" fill="var(--text-primary)" stroke="var(--surface-1)" stroke-width="2"/></g><path d="M45.0,179.0 L165.0,151.3 L285.0,164.6" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><g><title>Doubly robust, dial 0: -0.001 [-0.064, +0.057]</title><line x1="45.0" x2="45.0" y1="208.7" y2="151.4" stroke="var(--series-1)" stroke-width="2" stroke-linecap="round" opacity="0.55"/><circle cx="45.0" cy="179.0" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g><g><title>Doubly robust, dial 0.5: +0.057 [-0.000, +0.113]</title><line x1="165.0" x2="165.0" y1="178.7" y2="124.7" stroke="var(--series-1)" stroke-width="2" stroke-linecap="round" opacity="0.55"/><circle cx="165.0" cy="151.3" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g><g><title>Doubly robust, dial 1: +0.029 [-0.053, +0.112]</title><line x1="285.0" x2="285.0" y1="203.5" y2="125.1" stroke="var(--series-1)" stroke-width="2" stroke-linecap="round" opacity="0.55"/><circle cx="285.0" cy="164.6" r="4.5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2"/></g><path d="M59.0,169.3 L179.0,102.7 L299.0,79.8" fill="none" stroke="var(--series-2)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><g><title>Naive (touched vs untouched), dial 0: +0.019 [-0.034, +0.074]</title><line x1="59.0" x2="59.0" y1="194.5" y2="143.4" stroke="var(--series-2)" stroke-width="2" stroke-linecap="round" opacity="0.55"/><circle cx="59.0" cy="169.3" r="4.5" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g><g><title>Naive (touched vs untouched), dial 0.5: +0.160 [+0.107, +0.212]</title><line x1="179.0" x2="179.0" y1="127.5" y2="77.6" stroke="var(--series-2)" stroke-width="2" stroke-linecap="round" opacity="0.55"/><circle cx="179.0" cy="102.7" r="4.5" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g><g><title>Naive (touched vs untouched), dial 1: +0.208 [+0.150, +0.265]</title><line x1="299.0" x2="299.0" y1="107.2" y2="52.6" stroke="var(--series-2)" stroke-width="2" stroke-linecap="round" opacity="0.55"/><circle cx="299.0" cy="79.8" r="4.5" fill="var(--series-2)" stroke="var(--surface-1)" stroke-width="2"/></g><text x="309.0" y="83.8" fill="var(--text-primary)">Naive</text></svg>
+  <p class="small">Interval check: the doubly robust interval contains the simulator truth at
+  3 of 3 dial settings; the naive interval at 1 of 3.
+  Without logged probabilities only the naive number exists.</p>
+  <details>
+    <summary>Table view</summary>
+    <table>
+      <tr><th>Dial</th><th>Naive</th><th>IPS</th><th>Doubly robust</th><th class="num">Truth</th><th class="num">ESS</th><th class="num">Decisions</th></tr>
+      <tr><td>0</td><td>+0.019 [-0.034, +0.074]</td><td>-0.016 [-0.088, +0.057]</td><td>-0.001 [-0.064, +0.057]</td><td class="num">+0.032</td><td class="num">1,122</td><td class="num">2,979</td></tr>
+      <tr><td>0.5</td><td>+0.160 [+0.107, +0.212]</td><td>+0.060 [-0.016, +0.138]</td><td>+0.057 [-0.000, +0.113]</td><td class="num">+0.028</td><td class="num">957</td><td class="num">2,911</td></tr>
+      <tr><td>1</td><td>+0.208 [+0.150, +0.265]</td><td>+0.039 [-0.061, +0.141]</td><td>+0.029 [-0.053, +0.112]</td><td class="num">+0.028</td><td class="num">758</td><td class="num">2,919</td></tr>
+    </table>
+  </details>
+</section>
+</div>
+
+<h2>Three deal replays</h2>
+<p class="small muted">Each card rewinds one SYNTHETIC deal to a decision date and shows only what was knowable then.
+Accounts are masked; the real filer appears only through the sec.gov link marked "real filing".</p>
+<div class="grid3">
+<section class="box card">
+  <div class="kind">early warning</div>
+  <h3>Acct-14, SIC 3674 <span>Semiconductors &amp; Related Devices</span></h3>
+  <p class="small muted">SYNTHETIC deal OPP-0001. Decision date t: 2024-01-29 14:00 UTC.</p>
+  <svg viewBox="0 0 300 46" width="100%" role="img" aria-label="Decision timeline (SYNTHETIC deal)" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="10"><line x1="8" x2="214" y1="18" y2="18" stroke="var(--axis)" stroke-width="1"/><g><title>2024-01-08: budget_or_priority_shift</title><circle cx="8.0" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-01-15: budget_or_priority_shift</title><circle cx="17.6" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-01-22: budget_or_priority_shift</title><circle cx="27.2" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-01-29: sponsor_left_or_absent, budget_or_priority_shift</title><circle cx="36.8" cy="18" r="9" fill="none" stroke="var(--text-primary)" stroke-width="1.5"/><circle cx="36.8" cy="18" r="5" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-02-05: sponsor_left_or_absent, budget_or_priority_shift</title><circle cx="46.4" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-02-12: sponsor_left_or_absent, budget_or_priority_shift</title><circle cx="56.0" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-02-19: sponsor_left_or_absent, budget_or_priority_shift</title><circle cx="65.6" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-02-26: budget_or_priority_shift</title><circle cx="75.2" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-03-04: budget_or_priority_shift</title><circle cx="84.8" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-03-11: sponsor_left_or_absent, budget_or_priority_shift</title><circle cx="94.4" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-03-18: sponsor_left_or_absent, budget_or_priority_shift, no_decision</title><circle cx="104.0" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-03-25: sponsor_left_or_absent, budget_or_priority_shift, no_decision</title><circle cx="113.6" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-04-01: sponsor_left_or_absent, budget_or_priority_shift, no_decision</title><circle cx="123.2" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-04-08: sponsor_left_or_absent, budget_or_priority_shift, no_decision</title><circle cx="132.8" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-04-15: sponsor_left_or_absent, budget_or_priority_shift, no_decision</title><circle cx="142.4" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-04-22: sponsor_left_or_absent, budget_or_priority_shift, no_decision</title><circle cx="152.0" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-04-29: budget_or_priority_shift, no_decision</title><circle cx="161.6" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-05-06: budget_or_priority_shift, no_decision</title><circle cx="171.2" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-05-13: sponsor_left_or_absent, budget_or_priority_shift, no_decision</title><circle cx="180.8" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-05-20: sponsor_left_or_absent, budget_or_priority_shift, no_decision</title><circle cx="190.4" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-05-27: sponsor_left_or_absent, budget_or_priority_shift, no_decision, timing_slip</title><circle cx="200.0" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><rect x="214" y="13" width="10" height="10" rx="2" fill="var(--text-primary)"/><text x="230" y="22" fill="var(--text-primary)">Closed Lost</text><text x="8" y="40" fill="var(--text-secondary)">2024-01-08</text><text x="200" y="40" text-anchor="end" fill="var(--text-secondary)">2024-05-27</text></svg>
+  <p class="small muted">Monday decision points; filled = a flag was raised; ringed = t.</p>
+  <h3>Knowable at t</h3>
+  <table class="facts">
+    <tr class="cited"><td>2023-10-25</td><td>Revenue for 2022-07-01 to 2022-09-30</td><td>index 100.0 (prior-year period = 100.0)</td>
+      <td><a href="https://www.sec.gov/Archives/edgar/data/97476/000009747623000041/0000097476-23-000041-index.htm">real filing</a></td></tr>
+    <tr class="cited"><td>2023-10-25</td><td>Revenue for 2023-07-01 to 2023-09-30</td><td>index 86.5 (prior-year period = 100.0)</td>
+      <td><a href="https://www.sec.gov/Archives/edgar/data/97476/000009747623000041/0000097476-23-000041-index.htm">real filing</a></td></tr>
+    <tr><td>2024-01-04</td><td>Stage log: Amount</td><td>$190,000</td>
+      <td><span class="muted">SYNTHETIC</span></td></tr>
+    <tr><td>2024-01-04</td><td>Stage log: CloseDate</td><td>2024-04-22</td>
+      <td><span class="muted">SYNTHETIC</span></td></tr>
+    <tr><td>2024-01-04</td><td>Stage log: ForecastCategory</td><td>Pipeline</td>
+      <td><span class="muted">SYNTHETIC</span></td></tr>
+    <tr><td>2024-01-04</td><td>Stage log: StageName</td><td>Qualification</td>
+      <td><span class="muted">SYNTHETIC</span></td></tr>
+    <tr><td>2024-01-04</td><td>Signal: mutual action plan present</td><td>no</td>
+      <td><span class="muted">SYNTHETIC</span></td></tr>
+    <tr class="cited"><td>2024-01-04</td><td>Signal: contacts engaged</td><td>2</td>
+      <td><span class="muted">SYNTHETIC</span></td></tr>
+    <tr class="cited"><td>2024-01-12</td><td>8-K Item 5.02: officer or director change</td><td>report date 2024-01-09</td>
+      <td><a href="https://www.sec.gov/Archives/edgar/data/97476/000119312524007559/0001193125-24-007559-index.htm">real filing</a></td></tr>
+    <tr><td>2024-01-18</td><td>Signal: exec sponsor present</td><td>no</td>
+      <td><span class="muted">SYNTHETIC</span></td></tr>
+    <tr><td>2024-01-23</td><td>8-K Item 2.02: results of operations</td><td>report date 2024-01-23</td>
+      <td><a href="https://www.sec.gov/Archives/edgar/data/97476/000009747624000004/0000097476-24-000004-index.htm">real filing</a></td></tr>
+  </table>
+  <p class="small muted">Bold rows are cited by the recommendation.</p>
+  <h3>Recommendation, (b) Transparent rules</h3>
+  <p>Flags: Sponsor left or absent, Budget or priority shift. Action: Multi-thread to a new executive.</p>
+  <h3>What the rep did (logged)</h3>
+  <p>No action (logged probability 0.72).</p>
+  <h3>Outcome</h3>
+  <p>Closed Lost: Budget or priority shift on 2024-05-27, 119 days after t.</p>
+</section>
+<section class="box card">
+  <div class="kind">miss</div>
+  <h3>Acct-28, SIC 2840 <span>Soap, Detergents, Cleang Preparations, Perfumes, Cosmetics</span></h3>
+  <p class="small muted">SYNTHETIC deal OPP-0004. Decision date t: 2024-06-10 13:00 UTC.</p>
+  <svg viewBox="0 0 300 46" width="100%" role="img" aria-label="Decision timeline (SYNTHETIC deal)" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="10"><line x1="8" x2="214" y1="18" y2="18" stroke="var(--axis)" stroke-width="1"/><g><title>2024-01-08: no flag</title><circle cx="8.0" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-01-15: no flag</title><circle cx="14.4" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-01-22: no flag</title><circle cx="20.8" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-01-29: no flag</title><circle cx="27.2" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-02-05: no flag</title><circle cx="33.6" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-02-12: no flag</title><circle cx="40.0" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-02-19: no flag</title><circle cx="46.4" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-02-26: no flag</title><circle cx="52.8" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-03-04: no flag</title><circle cx="59.2" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-03-11: no flag</title><circle cx="65.6" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-03-18: no_decision</title><circle cx="72.0" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-03-25: no flag</title><circle cx="78.4" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-04-01: no flag</title><circle cx="84.8" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-04-08: no flag</title><circle cx="91.2" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-04-15: no flag</title><circle cx="97.6" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-04-22: no flag</title><circle cx="104.0" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-04-29: no flag</title><circle cx="110.4" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-05-06: no flag</title><circle cx="116.8" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-05-13: no flag</title><circle cx="123.2" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-05-20: no flag</title><circle cx="129.6" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-05-27: no flag</title><circle cx="136.0" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-06-03: no flag</title><circle cx="142.4" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-06-10: no flag</title><circle cx="148.8" cy="18" r="9" fill="none" stroke="var(--text-primary)" stroke-width="1.5"/><circle cx="148.8" cy="18" r="5" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-06-17: no flag</title><circle cx="155.2" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-06-24: no flag</title><circle cx="161.6" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-07-01: no flag</title><circle cx="168.0" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-07-08: timing_slip</title><circle cx="174.4" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-07-15: no_decision, timing_slip</title><circle cx="180.8" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-07-22: no_decision, timing_slip</title><circle cx="187.2" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-07-29: no_decision, timing_slip</title><circle cx="193.6" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-08-05: no_decision, timing_slip</title><circle cx="200.0" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><rect x="214" y="13" width="10" height="10" rx="2" fill="var(--text-primary)"/><text x="230" y="22" fill="var(--text-primary)">Closed Lost</text><text x="8" y="40" fill="var(--text-secondary)">2024-01-08</text><text x="200" y="40" text-anchor="end" fill="var(--text-secondary)">2024-08-05</text></svg>
+  <p class="small muted">Monday decision points; filled = a flag was raised; ringed = t.</p>
+  <h3>Knowable at t</h3>
+  <table class="facts">
+    <tr><td>2024-01-05</td><td>Signal: mutual action plan present</td><td>no</td>
+      <td><span class="muted">SYNTHETIC</span></td></tr>
+    <tr><td>2024-01-19</td><td>Signal: exec sponsor present</td><td>yes</td>
+      <td><span class="muted">SYNTHETIC</span></td></tr>
+    <tr><td>2024-04-09</td><td>8-K Item 7.01: Regulation FD disclosure</td><td>report date 2024-04-09</td>
+      <td><a href="https://www.sec.gov/Archives/edgar/data/80424/000008042424000029/0000080424-24-000029-index.htm">real filing</a></td></tr>
+    <tr><td>2024-04-09</td><td>8-K Item 5.02: officer or director change</td><td>report date 2024-04-09</td>
+      <td><a href="https://www.sec.gov/Archives/edgar/data/80424/000008042424000030/0000080424-24-000030-index.htm">real filing</a></td></tr>
+    <tr><td>2024-04-17</td><td>Signal: contacts engaged</td><td>4</td>
+      <td><span class="muted">SYNTHETIC</span></td></tr>
+    <tr><td>2024-04-19</td><td>8-K Item 2.02: results of operations</td><td>report date 2024-04-19</td>
+      <td><a href="https://www.sec.gov/Archives/edgar/data/80424/000008042424000046/0000080424-24-000046-index.htm">real filing</a></td></tr>
+    <tr><td>2024-04-19</td><td>8-K Item 7.01: Regulation FD disclosure</td><td>report date 2024-04-19</td>
+      <td><a href="https://www.sec.gov/Archives/edgar/data/80424/000008042424000048/0000080424-24-000048-index.htm">real filing</a></td></tr>
+    <tr><td>2024-04-29</td><td>8-K Item 8.01: other events</td><td>report date 2024-04-29</td>
+      <td><a href="https://www.sec.gov/Archives/edgar/data/80424/000119312524122626/0001193125-24-122626-index.htm">real filing</a></td></tr>
+    <tr><td>2024-05-05</td><td>Stage log: Amount</td><td>$98,000</td>
+      <td><span class="muted">SYNTHETIC</span></td></tr>
+    <tr><td>2024-05-05</td><td>Stage log: CloseDate</td><td>2024-06-10</td>
+      <td><span class="muted">SYNTHETIC</span></td></tr>
+    <tr><td>2024-05-05</td><td>Stage log: ForecastCategory</td><td>Pipeline</td>
+      <td><span class="muted">SYNTHETIC</span></td></tr>
+    <tr><td>2024-05-05</td><td>Stage log: StageName</td><td>Solution</td>
+      <td><span class="muted">SYNTHETIC</span></td></tr>
+  </table>
+  <p class="small muted">Bold rows are cited by the recommendation.</p>
+  <h3>Recommendation, (b) Transparent rules</h3>
+  <p>No flag. Action: No action.</p>
+  <h3>What the rep did (logged)</h3>
+  <p>Multi-thread to a new executive (logged probability 0.11).</p>
+  <h3>Outcome</h3>
+  <p>Closed Lost: Timing slip on 2024-08-09, 60 days after t.</p>
+</section>
+<section class="box card">
+  <div class="kind">false alarm</div>
+  <h3>Acct-24, SIC 2834 <span>Pharmaceutical Preparations</span></h3>
+  <p class="small muted">SYNTHETIC deal OPP-0015. Decision date t: 2024-02-05 14:00 UTC.</p>
+  <svg viewBox="0 0 300 46" width="100%" role="img" aria-label="Decision timeline (SYNTHETIC deal)" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="10"><line x1="8" x2="214" y1="18" y2="18" stroke="var(--axis)" stroke-width="1"/><g><title>2024-01-29: no flag</title><circle cx="8.0" cy="18" r="4" fill="var(--surface-1)" stroke="var(--axis)" stroke-width="1.5"/></g><g><title>2024-02-05: budget_or_priority_shift</title><circle cx="15.7" cy="18" r="9" fill="none" stroke="var(--text-primary)" stroke-width="1.5"/><circle cx="15.7" cy="18" r="5" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-02-12: budget_or_priority_shift</title><circle cx="23.4" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-02-19: budget_or_priority_shift</title><circle cx="31.0" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-02-26: budget_or_priority_shift</title><circle cx="38.7" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-03-04: budget_or_priority_shift</title><circle cx="46.4" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-03-11: budget_or_priority_shift</title><circle cx="54.1" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-03-18: sponsor_left_or_absent, budget_or_priority_shift, no_decision</title><circle cx="61.8" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-03-25: sponsor_left_or_absent, budget_or_priority_shift, no_decision</title><circle cx="69.4" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-04-01: sponsor_left_or_absent, budget_or_priority_shift, no_decision</title><circle cx="77.1" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-04-08: sponsor_left_or_absent, budget_or_priority_shift, no_decision</title><circle cx="84.8" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-04-15: sponsor_left_or_absent, budget_or_priority_shift, no_decision</title><circle cx="92.5" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-04-22: sponsor_left_or_absent, budget_or_priority_shift, no_decision</title><circle cx="100.2" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-04-29: sponsor_left_or_absent, budget_or_priority_shift, no_decision</title><circle cx="107.8" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-05-06: sponsor_left_or_absent, no_decision</title><circle cx="115.5" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-05-13: sponsor_left_or_absent, no_decision</title><circle cx="123.2" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-05-20: sponsor_left_or_absent, no_decision</title><circle cx="130.9" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-05-27: sponsor_left_or_absent, no_decision</title><circle cx="138.6" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-06-03: sponsor_left_or_absent, no_decision</title><circle cx="146.2" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-06-10: sponsor_left_or_absent, no_decision</title><circle cx="153.9" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-06-17: sponsor_left_or_absent</title><circle cx="161.6" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-06-24: sponsor_left_or_absent</title><circle cx="169.3" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-07-01: sponsor_left_or_absent</title><circle cx="177.0" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-07-08: sponsor_left_or_absent</title><circle cx="184.6" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-07-15: sponsor_left_or_absent, timing_slip</title><circle cx="192.3" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><g><title>2024-07-22: sponsor_left_or_absent, timing_slip</title><circle cx="200.0" cy="18" r="4" fill="var(--series-1)" stroke="var(--series-1)" stroke-width="1.5"/></g><rect x="214" y="13" width="10" height="10" rx="2" fill="var(--text-primary)"/><text x="230" y="22" fill="var(--text-primary)">Closed Won</text><text x="8" y="40" fill="var(--text-secondary)">2024-01-29</text><text x="200" y="40" text-anchor="end" fill="var(--text-secondary)">2024-07-22</text></svg>
+  <p class="small muted">Monday decision points; filled = a flag was raised; ringed = t.</p>
+  <h3>Knowable at t</h3>
+  <table class="facts">
+    <tr><td>2024-01-24</td><td>8-K Item 2.02: results of operations</td><td>report date 2024-01-24</td>
+      <td><a href="https://www.sec.gov/Archives/edgar/data/1800/000162828024002009/0001628280-24-002009-index.htm">real filing</a></td></tr>
+    <tr><td>2024-01-24</td><td>Stage log: Amount</td><td>$84,000</td>
+      <td><span class="muted">SYNTHETIC</span></td></tr>
+    <tr><td>2024-01-24</td><td>Stage log: CloseDate</td><td>2024-06-05</td>
+      <td><span class="muted">SYNTHETIC</span></td></tr>
+    <tr><td>2024-01-24</td><td>Stage log: ForecastCategory</td><td>Pipeline</td>
+      <td><span class="muted">SYNTHETIC</span></td></tr>
+    <tr><td>2024-01-24</td><td>Stage log: StageName</td><td>Qualification</td>
+      <td><span class="muted">SYNTHETIC</span></td></tr>
+    <tr><td>2024-01-24</td><td>Signal: contacts engaged</td><td>2</td>
+      <td><span class="muted">SYNTHETIC</span></td></tr>
+    <tr><td>2024-01-24</td><td>Signal: exec sponsor present</td><td>no</td>
+      <td><span class="muted">SYNTHETIC</span></td></tr>
+    <tr><td>2024-01-24</td><td>Signal: mutual action plan present</td><td>no</td>
+      <td><span class="muted">SYNTHETIC</span></td></tr>
+    <tr><td>2024-01-29</td><td>8-K Item 2.03: direct financial obligation</td><td>report date 2024-01-29</td>
+      <td><a href="https://www.sec.gov/Archives/edgar/data/1800/000110465924007725/0001104659-24-007725-index.htm">real filing</a></td></tr>
+    <tr class="cited"><td>2024-01-29</td><td>8-K Item 1.01: material agreement</td><td>report date 2024-01-29</td>
+      <td><a href="https://www.sec.gov/Archives/edgar/data/1800/000110465924007725/0001104659-24-007725-index.htm">real filing</a></td></tr>
+    <tr><td>2024-01-29</td><td>8-K Item 1.02: material agreement ended</td><td>report date 2024-01-29</td>
+      <td><a href="https://www.sec.gov/Archives/edgar/data/1800/000110465924007725/0001104659-24-007725-index.htm">real filing</a></td></tr>
+  </table>
+  <p class="small muted">Bold rows are cited by the recommendation.</p>
+  <h3>Recommendation, (b) Transparent rules</h3>
+  <p>Flags: Budget or priority shift. Action: Propose a business case.</p>
+  <h3>What the rep did (logged)</h3>
+  <p>No action (logged probability 0.39).</p>
+  <h3>Outcome</h3>
+  <p>Closed Won on 2024-07-25, 171 days after t.</p>
+</section>
+</div>
+
+<div class="grid2">
+<section class="box">
+  <h2>What this does not prove</h2>
+  <p>Agent quality on real deals, or any vendor's performance. The deals are SYNTHETIC: these scores test the harness,
+  not an agent. The generator raises loss hazards on the same signals the rules policy reads, so it favors that policy.</p>
+</section>
+<section class="box">
+  <h2>The one logging decision</h2>
+  <p>Log every recommendation shown, the alternatives it beat, how often each is shown, and whether the seller accepted,
+  adjusted, or dismissed it. With that log, the advice score above can be computed on real deals. Without it, only the
+  warning score can.</p>
+</section>
+</div>
+
+<footer>
+  <p>Numbers from <code>make results  (uv run python -m backcast.results)</code> at git SHA <code>968823f07cf439f381582ffdcab7a9936ee60298</code>, seed 20240101,
+  generated 2026-12-09T01:09:01Z. Model ids: none called (policy (c) and the contamination probe are pending run; make llm would call anthropic claude-opus-5-5). Tools: python 3.12.8, asofkit 0.1.0, duckdb 2.0.1, pandas 3.1.2, numpy 2.5.5, pyarrow 26.0.1, pydantic 2.14.4, jinja2 3.1.6.</p>
+  <p>Data: U.S. Securities and Exchange Commission, EDGAR (8-K items and XBRL facts, derived values). Every deal, rep,
+  action, and outcome is SYNTHETIC. Code: MIT. See README.md, RESULTS.md, DATA_CARD.md.</p>
+</footer>
+</main>
+</div>
+</body>
+</html>

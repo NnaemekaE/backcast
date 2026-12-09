@@ -1,0 +1,29 @@
+{
+  "generator_git_sha": "968823f07cf439f381582ffdcab7a9936ee60298",
+  "seed": 1000000,
+  "params": {
+    "n_opportunities": 300,
+    "created_from": "2024-01-01",
+    "created_to": "2025-06-30",
+    "horizon": "2025-12-31",
+    "logging_policy": "rep",
+    "confounding_dial": 0.5,
+    "dial_strength": 1.2,
+    "epsilon": 0.05,
+    "tool_exposure_switch": false,
+    "tool_effect_logodds": 0.25,
+    "tool_dial_strength": 1.5,
+    "seeds": "1000000 to 1000199",
+    "lift_definition": "win rate of resolved deals (won, lost, or slipped) at tool-exposed accounts divided by the win rate at other accounts, minus 1, per run; the reported value is the mean over runs",
+    "interval_definition": "2.5th and 97.5th percentiles of the per-run lift across runs",
+    "exposure": "tool use is assigned per account, more often to healthier accounts (confounding_dial times tool_dial_strength on the log-odds scale)"
+  },
+  "true_effect": 0,
+  "naive_touched_vs_untouched_lift": 0.32969429990930704,
+  "ci_low": -0.094235740162894,
+  "ci_high": 1.0273285905763485,
+  "n_accounts": 30,
+  "n_runs": 200,
+  "is_synthetic": true,
+  "label": "SYNTHETIC"
+}
