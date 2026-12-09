@@ -14,13 +14,21 @@ cache/sec/
 # LLM response cache lives in cache/llm/ and is committed only from real runs.
 cache/tmp/
 
-# User CRM exports stay local. Never commit them.
+# User CRM exports stay local. Never commit them. The adapter's reason map and --json report
+# carry labels and counts from a user's CRM, so they belong under data/user/ too.
 data/private/
 data/user/
 *.crm.csv
 *_crm_export*.csv
 Opportunity*.csv
 Task*.csv
+byo_report*.json
+reason_map*.json
+
+# Secrets and the private hygiene term list (tests/hygiene.py). Never commit them.
+.env
+.env.*
+.private/
 
 # OS and editor noise
 .DS_Store

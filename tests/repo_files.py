@@ -6,7 +6,10 @@ import subprocess
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-SKIP_DIRS = {".git", ".venv", "cache", "__pycache__", ".pytest_cache", ".ruff_cache", ".hypothesis"}
+# Fallback walk only (when git is missing): skip tool caches, raw SEC responses, and local data,
+# but keep committed caches such as cache/llm so they are still checked.
+SKIP_PARTS = {".git", ".venv", "__pycache__", ".pytest_cache", ".ruff_cache", ".hypothesis"}
+SKIP_PREFIXES = ("cache/sec/", "cache/tmp/", "data/user/", "data/private/", ".private/")
 
 
 def repo_files() -> list[Path]:
@@ -20,11 +23,14 @@ def repo_files() -> list[Path]:
         names = [n for n in out.decode("utf-8").split("\0") if n]
         files = [REPO / n for n in names]
     except (OSError, subprocess.CalledProcessError):
-        files = [
-            p
-            for p in REPO.rglob("*")
-            if p.is_file() and not (SKIP_DIRS & set(p.relative_to(REPO).parts))
-        ]
+        files = []
+        for p in REPO.rglob("*"):
+            rel = p.relative_to(REPO)
+            if not p.is_file() or SKIP_PARTS & set(rel.parts):
+                continue
+            if rel.as_posix().startswith(SKIP_PREFIXES):
+                continue
+            files.append(p)
     return sorted(p for p in files if p.exists())
 
 

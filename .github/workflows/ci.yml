@@ -26,7 +26,11 @@ jobs:
         run: make lint
       - name: Format check
         run: make format-check
-      - name: Tests (asofkit and repo, including the dash, banned-term, and leakage checks)
+      - name: Tests (asofkit and repo, including the text-hygiene and leakage checks)
+        env:
+          # Optional private term list for tests/test_text_hygiene.py, kept out of the
+          # repository. When the secret is not set, that one check is skipped.
+          PRIVATE_TERMS: ${{ secrets.PRIVATE_TERMS }}
         run: make test
       - name: README and RESULTS drift check
         run: make drift
