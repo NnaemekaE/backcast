@@ -52,4 +52,4 @@ One reason per lost deal. One action per decision.
   so a change gets a new version number (v0.2) and a note in this file.
 - Questions for reviewers: Is "no decision" one reason or several? Should "champion left"
   and "sponsor never engaged" be split? Which actions are missing (pricing concession,
-  reference call, executive dinner)? Which of these does a seller actually log?
+  customer reference, executive dinner)? Which of these does a seller actually log?
