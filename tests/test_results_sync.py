@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 from backcast.results import END, START, extract
 
 from repo_files import REPO
@@ -22,8 +24,37 @@ def test_results_header_has_provenance() -> None:
         assert field in results
 
 
-def test_results_block_matches_committed_data() -> None:
-    from backcast.results import results_block
+def test_results_md_is_rendered_from_committed_metrics() -> None:
+    """RESULTS.md (header and block) is a pure function of results/metrics.json."""
+    from backcast.results import render_results
 
+    metrics = json.loads((REPO / "results" / "metrics.json").read_text("utf-8"))
     results = (REPO / "RESULTS.md").read_text("utf-8")
-    assert extract(results) == results_block(), "RESULTS.md is stale: run `make results`"
+    assert results == render_results(metrics), "RESULTS.md is stale: run `make results`"
+
+
+def test_metrics_reference_committed_exports() -> None:
+    metrics = json.loads((REPO / "results" / "metrics.json").read_text("utf-8"))
+    ne = json.loads((REPO / "exports" / "null_effect.json").read_text("utf-8"))
+    assert metrics["exports"]["null_effect"] == ne
+    n_cases = sum(1 for _ in (REPO / "exports" / "deal_risk_cases.jsonl").open(encoding="utf-8"))
+    assert metrics["exports"]["cases"] == n_cases
+
+
+def test_no_estimates_for_pending_runs() -> None:
+    """LLM-dependent results print "pending run" with the command, never a number."""
+    metrics = json.loads((REPO / "results" / "metrics.json").read_text("utf-8"))
+    results = (REPO / "RESULTS.md").read_text("utf-8")
+    if metrics["llm_policy"]["pending"]:
+        assert "pending run (`make llm`)" in results
+        assert "warning_on_sample" not in metrics["llm_policy"]
+    if metrics["contamination_probe"]["pending"]:
+        assert metrics["contamination_probe"]["identification"]["answered"] == 0
+        assert metrics["contamination_probe"]["recall"]["answered"] == 0
+
+
+def test_data_card_parameters_match_the_generator() -> None:
+    from backcast import datacard
+
+    text = (REPO / "DATA_CARD.md").read_text("utf-8")
+    assert datacard.current(text) == datacard.block(), "DATA_CARD.md drifted: run `make results`"

@@ -26,7 +26,9 @@ jobs:
         run: make lint
       - name: Format check
         run: make format-check
-      - name: Tests (asofkit and repo, including the dash, banned-term, and README/RESULTS checks)
+      - name: Tests (asofkit and repo, including the dash, banned-term, and leakage checks)
         run: make test
+      - name: README and RESULTS drift check
+        run: make drift
       - name: Offline data checks
         run: make check-data

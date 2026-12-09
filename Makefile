@@ -1,7 +1,7 @@
 # All targets run through uv with the locked environment (Python 3.12).
 UV_RUN := uv run --frozen
 
-.PHONY: sync lint format format-check test check-data verify data results fixtures ci
+.PHONY: sync lint format format-check test drift check-data verify data results synthetic export site llm byo fixtures ci
 
 sync:
 	uv sync --locked
@@ -19,6 +19,11 @@ format-check:
 test:
 	ASOFKIT_OFFLINE=1 $(UV_RUN) pytest
 
+# README results block byte-identical to RESULTS.md; RESULTS.md, the README, exports, and
+# DATA_CARD.md parameters match results/metrics.json and the code. Also part of `make test`.
+drift:
+	ASOFKIT_OFFLINE=1 $(UV_RUN) pytest -q tests/test_results_sync.py
+
 check-data:
 	ASOFKIT_OFFLINE=1 $(UV_RUN) python -m backcast.data.check
 
@@ -31,11 +36,37 @@ verify:
 data:
 	$(UV_RUN) python -m backcast.data.build $(if $(REFRESH),--refresh,)
 
+# Offline, no API key: every number, data/SYNTHETIC, exports/, RESULTS.md, the README block,
+# and site/index.html. The LLM policy and the contamination probe replay from cache/llm.
 results:
 	ASOFKIT_OFFLINE=1 $(UV_RUN) python -m backcast.results
+
+# The seeded SYNTHETIC ledger only.
+synthetic:
+	ASOFKIT_OFFLINE=1 $(UV_RUN) python -m backcast.synthetic
+
+# exports/deal_risk_cases.jsonl, exports/null_effect.json, and their schemas.
+export:
+	ASOFKIT_OFFLINE=1 $(UV_RUN) python -m backcast.exports
+
+# Re-render site/index.html from results/metrics.json.
+site:
+	$(UV_RUN) python -m backcast.report.build
+
+# PAID AND NETWORKED: runs policy (c) and the contamination probe against a model provider
+# and appends responses to cache/llm. Needs `ant auth login` or ANTHROPIC_API_KEY (or
+# BACKCAST_LLM_PROVIDER=openai_compatible with OPENAI_API_KEY and BACKCAST_OPENAI_MODEL).
+# Then run `make results`.
+llm:
+	$(UV_RUN) python -m backcast.policies.llm --record
+
+# Bring your own export (local only, warning score only):
+#   make byo DIR=data/user/my_export
+byo:
+	$(UV_RUN) python -m backcast.adapters.salesforce_csv $(DIR) $(BYO_ARGS)
 
 # Needs a warm cache from `make data`.
 fixtures:
 	ASOFKIT_OFFLINE=1 $(UV_RUN) python scripts/trim_fixtures.py
 
-ci: lint format-check test check-data
+ci: lint format-check test drift check-data
