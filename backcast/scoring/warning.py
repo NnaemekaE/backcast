@@ -9,8 +9,9 @@ For a lead time L (30 or 60 days):
 
 Only deals with a decision point at least L days before the outcome are eligible. Every rate
 is split by the forecast category the deal carried at the cutoff (outcome minus L), Commit
-first, so a CRO reads the deals in the forecast before the long tail. Intervals are
-percentile bootstraps over deals.
+first, so a CRO reads the deals in the forecast before the long tail. Each deal contributes
+one yes or no, so intervals are 95% Wilson score intervals over deals (exact at 0 of n and n
+of n, where a bootstrap of 0/1 values would collapse to a single point).
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from backcast.scoring.bootstrap import mean_ci
+from backcast.scoring.bootstrap import wilson
 from backcast.taxonomy import (
     FORECAST_CATEGORIES,
     LOSS_CODES,
@@ -116,7 +117,6 @@ def warning_metrics(
     history: pd.DataFrame,
     decisions: pd.DataFrame,
     recs: pd.DataFrame,
-    seed: int,
     leads: tuple[int, ...] = LEADS,
     match: str = "reason",
 ) -> dict:
@@ -127,24 +127,29 @@ def warning_metrics(
         rec_rows, fa_rows = {}, {}
         bad = h[h["outcome"].isin([OUTCOME_LOST, OUTCOME_SLIPPED]) & h["eligible"]]
         good = h[(h["outcome"] == OUTCOME_WON) & h["eligible"]]
-        for j, cat in enumerate(CATEGORIES):
+        for cat in CATEGORIES:
             b = bad if cat == "All" else bad[bad["category"] == cat]
             g = good if cat == "All" else good[good["category"] == cat]
-            rec_rows[cat] = _rate(b["hit"], seed + 100 * lead + j)
-            fa_rows[cat] = _rate(g["alarm"], seed + 100 * lead + 50 + j)
+            rec_rows[cat] = _rate(b["hit"])
+            fa_rows[cat] = _rate(g["alarm"])
         out["recall"][str(lead)] = rec_rows
         out["false_alarm"][str(lead)] = fa_rows
         by_reason = {}
-        for j, code in enumerate(LOSS_CODES):
+        for code in LOSS_CODES:
             b = bad[bad["expected"] == code]
-            by_reason[code] = _rate(b["hit"], seed + 100 * lead + 80 + j)
+            by_reason[code] = _rate(b["hit"])
         out["recall_by_reason"][str(lead)] = by_reason
     return out
 
 
-def _rate(x: pd.Series, seed: int) -> dict:
-    v = x.astype(float).to_numpy()
-    if v.size == 0:
+def rate_of(k: int, n: int) -> dict:
+    """k of n deals, the share, and its 95% Wilson interval."""
+    if n == 0:
         return Rate(0, 0, float("nan"), float("nan"), float("nan")).as_dict()
-    est, lo, hi = mean_ci(v, seed)
-    return Rate(int(v.sum()), int(v.size), est, lo, hi).as_dict()
+    lo, hi = wilson(k, n)
+    return Rate(int(k), int(n), k / n, lo, hi).as_dict()
+
+
+def _rate(x: pd.Series) -> dict:
+    v = x.astype(bool).to_numpy()
+    return rate_of(int(v.sum()), int(v.size))

@@ -141,7 +141,7 @@ code { font-size: 12px; }
   <h2 id="warn-h">Did it warn in time?</h2>
   <p class="small muted">A flag matching the eventual loss reason, raised at a decision point at least 60 days before
   the deal closed or slipped (recall), and any flag at least 60 days before a win (false alarm).
-  Split by the forecast category the deal carried 60 days out. 95% bootstrap intervals over deals.</p>
+  Split by the forecast category the deal carried 60 days out. 95% Wilson intervals over deals.</p>
   <div class="legend">
     {% for p in policies %}
     <span><span class="key" style="background: var(--series-{{ loop.index }})"></span>{{ labels[p] }}</span>

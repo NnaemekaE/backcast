@@ -71,7 +71,7 @@ def ablation(led: Ledger, pub: PublicData, seed: int) -> dict:
         out[key] = {
             "evidence_valid": valid,
             "evidence_total": total,
-            "warning": warning_metrics(led.deals, led.stage_history, al, r, seed),
+            "warning": warning_metrics(led.deals, led.stage_history, al, r),
         }
     (f0, r0), (f1, r1) = res["known_at"], res["event_time"]
     feat_changed = (

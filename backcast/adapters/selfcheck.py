@@ -116,12 +116,12 @@ def _counts(w: dict) -> dict:
     }
 
 
-def selfcheck(led: Ledger, pub: PublicData, seed: int) -> dict:
+def selfcheck(led: Ledger, pub: PublicData) -> dict:
     with tempfile.TemporaryDirectory(prefix="backcast_byo_") as tmp:
         folder = Path(tmp)
         rmap = write_export(led, folder)
         opp, hist, task = read_export(folder)
-        rep = score_export(opp, hist, task, "UTC", REASON_COLUMN, rmap, seed=seed)
+        rep = score_export(opp, hist, task, "UTC", REASON_COLUMN, rmap)
 
     # In-memory reference on the same inputs. A slipped deal has no closing record in the
     # stage log, so an export shows it as open; the reference does the same.
@@ -132,10 +132,10 @@ def selfcheck(led: Ledger, pub: PublicData, seed: int) -> dict:
     dec = calendar_decisions(deals, led.stage_history)
     sb = SnapshotBuilder(deals, led.stage_history, empty_signals(), empty_public())
     ref_recs = rules.decide(sb.features(dec))
-    ref = warning_metrics(deals, led.stage_history, dec, ref_recs, seed)
+    ref = warning_metrics(deals, led.stage_history, dec, ref_recs)
 
     full_sb = SnapshotBuilder(deals, led.stage_history, led.signals, pub)
-    full = warning_metrics(deals, led.stage_history, dec, rules.decide(full_sb.features(dec)), seed)
+    full = warning_metrics(deals, led.stage_history, dec, rules.decide(full_sb.features(dec)))
     return {
         "report": rep.as_dict(),
         "round_trip_identical": _counts(rep.warning) == _counts(ref),

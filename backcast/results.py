@@ -163,7 +163,8 @@ def _warning(m: dict) -> list[str]:
         "",
         "Recall: a flag matching the eventual reason at a decision point at least L days "
         "before the deal was lost or slipped. False alarm: any flag at least L days before a "
-        "win. Split by forecast category at the cutoff. 95% bootstrap intervals over deals.",
+        "win. Split by forecast category at the cutoff. Each deal counts once, as a yes or "
+        "no, so intervals are 95% Wilson score intervals over deals.",
         "",
     ]
     rows = []
@@ -182,6 +183,7 @@ def _warning(m: dict) -> list[str]:
     out += table(
         ["Policy", "Days", "Category", "Recall on lost or slipped", "False alarm on won"], rows
     )
+    out += ["", commit_note(w)]
     rows = []
     for p in POLICIES:
         rr = w[p]["warning"]["recall_by_reason"]["60"]
@@ -207,6 +209,23 @@ def _warning(m: dict) -> list[str]:
             f"{llm.get('evidence_valid')} of {llm.get('evidence_total')}.",
         ]
     return out
+
+
+def commit_note(w: dict) -> str:
+    """One generated sentence on the Commit row, which is small by construction."""
+    r60 = w["rules"]["warning"]["recall"]["60"]["Commit"]
+    r30 = w["rules"]["warning"]["recall"]["30"]["Commit"]
+    f60 = w["rules"]["warning"]["false_alarm"]["60"]["Commit"]
+    lead = (
+        "No lost or slipped deal was in Commit 60 days before its outcome"
+        if not r60["n"]
+        else f"Only {r60['n']} lost or slipped deals were in Commit 60 days before the outcome"
+    )
+    return (
+        f"Commit row: deals reach Commit (the Negotiation stage) late. {lead}; at 30 days "
+        f"rules recall in Commit is {rate(r30)}. The 60-day Commit false-alarm cell rests "
+        f"on {f60['n']} won deals, so its interval is wide."
+    )
 
 
 def _advice(m: dict) -> list[str]:

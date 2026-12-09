@@ -281,7 +281,6 @@ def score_export(
     reason_column: str | None = None,
     reason_map: dict[str, str] | None = None,
     extra_formula_fields: tuple[str, ...] = (),
-    seed: int = 0,
 ) -> ByoReport:
     deals, h = to_internal(opp, hist, tz, reason_column, reason_map)
     decisions = calendar_decisions(deals, h)
@@ -289,7 +288,7 @@ def score_export(
     feats = sb.features(decisions)
     recs = rules.decide(feats)
     match = "reason" if reason_column else "any"
-    warn = warning_metrics(deals, h, decisions, recs, seed, match=match)
+    warn = warning_metrics(deals, h, decisions, recs, match=match)
     formula = [c for c in opp.columns if c in FORMULA_OR_SYSTEM or c in extra_formula_fields]
     no_hist = [
         c

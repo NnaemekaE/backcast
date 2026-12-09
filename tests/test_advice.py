@@ -9,7 +9,6 @@ from backcast.generator.config import GeneratorConfig
 from backcast.generator.truth import q_values
 from backcast.pipeline import advice_for, advice_inputs, build_run
 from backcast.scoring.advice import MIN_ESS, contrast, estimate
-from backcast.scoring.bootstrap import mean_ci, wilson
 
 
 def _bandit(n: int, seed: int, p_log: np.ndarray, means: np.ndarray):
@@ -66,14 +65,6 @@ def test_contrast_on_a_known_bandit() -> None:
     for key in ("naive", "ips", "dr"):
         assert c[key]["lo"] <= 0.5 <= c[key]["hi"], key
     assert not c["inconclusive"]
-
-
-def test_bootstrap_interval_is_close_to_wilson() -> None:
-    x = np.r_[np.ones(36), np.zeros(65)]
-    est, lo, hi = mean_ci(x, seed=0)
-    wl, wh = wilson(36, 101)
-    assert est == pytest.approx(36 / 101)
-    assert abs(lo - wl) < 0.03 and abs(hi - wh) < 0.03
 
 
 @pytest.fixture(scope="module")

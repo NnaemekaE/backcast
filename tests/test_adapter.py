@@ -19,7 +19,7 @@ from backcast.adapters.selfcheck import REASON_COLUMN, selfcheck, write_export
 
 
 def test_selfcheck_round_trip(run) -> None:
-    res = selfcheck(run.led, run.pub, seed=0)
+    res = selfcheck(run.led, run.pub)
     assert res["round_trip_identical"]
     assert res["decisions_match"]
     assert res["report"]["advice"] == ADVICE_BANNER

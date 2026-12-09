@@ -294,8 +294,9 @@ and tested against a fake provider, pending run.
 
 **Warning score.** For lost or slipped deals: did a flag matching the eventual reason appear
 at a decision point at least 30 or 60 days before the outcome? For won deals: did any flag
-appear that early (a false alarm)? By forecast category at the cutoff, with 95% cluster
-bootstrap intervals over deals. Evidence validity: the share of cited facts known at t.
+appear that early (a false alarm)? By forecast category at the cutoff, with 95% Wilson
+score intervals over deals (each deal is one yes or no). Evidence validity: the share of
+cited facts known at t.
 
 **Advice score.** Per-decision reward is a stage advance or win within 30 days with no push
 and no loss (ADR-002). Estimators: naive, IPS, SNIPS, and doubly robust with a cross-fitted

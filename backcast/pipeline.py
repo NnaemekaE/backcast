@@ -153,7 +153,7 @@ def sampling_views(run: Run) -> dict:
 # ---- warning -------------------------------------------------------------------------------
 
 
-def warning_panel(run: Run, seed: int) -> dict:
+def warning_panel(run: Run) -> dict:
     led = run.led
     known = fact_known_at_index(led.stage_history, led.signals, run.pub, "known_at")
     times = led.action_log["decision_time"]
@@ -166,7 +166,7 @@ def warning_panel(run: Run, seed: int) -> dict:
             "evidence_valid": valid,
             "evidence_total": total,
             "decisions_flagged": int((recs["flags"].map(len) > 0).sum()),
-            "warning": warning_metrics(led.deals, led.stage_history, led.action_log, recs, seed),
+            "warning": warning_metrics(led.deals, led.stage_history, led.action_log, recs),
         }
     return out
 
@@ -357,12 +357,12 @@ def llm_replay(run: Run, seed: int) -> dict:
         res["evidence_valid"], res["evidence_total"] = valid, total
         res["served_models"] = sorted(set(out.loc[ok, "served_model"].dropna()))
         res["warning_on_sample"] = {
-            "llm": warning_metrics(run.led.deals, run.led.stage_history, al, recs, seed),
+            "llm": warning_metrics(run.led.deals, run.led.stage_history, al, recs),
         }
         for name in ("naive", "rules"):
             r = run.recs[name].iloc[idx[ok.to_numpy()]].reset_index(drop=True)
             res["warning_on_sample"][name] = warning_metrics(
-                run.led.deals, run.led.stage_history, al, r, seed
+                run.led.deals, run.led.stage_history, al, r
             )
     return res
 
@@ -507,13 +507,13 @@ def compute(seed: int = SEED, pub: PublicData | None = None) -> tuple[dict, Run]
         "taxonomy_version": TAXONOMY_VERSION,
         "generator": generator_summary(run),
         "sampling": sampling_views(run),
-        "warning": warning_panel(run, seed),
+        "warning": warning_panel(run),
         "advice": advice,
         "reward_horizon": reward_horizon(run, q, seed),
         "leakage": leakage(run, seed),
         "llm_policy": llm_replay(run, seed),
         "contamination_probe": probe_replay(run),
-        "byo_selfcheck": selfcheck(run.led, pub, seed),
+        "byo_selfcheck": selfcheck(run.led, pub),
         "cards": replay_cards(run),
     }
     return _clean(metrics), run
