@@ -202,8 +202,8 @@ code { font-size: 12px; }
   </details>
   <h3 style="margin-top: 14px">Null effect (SYNTHETIC)</h3>
   <p class="small">With the tool's true effect set to {{ null.true_effect }}, the touched-versus-untouched comparison still
-  reported a relative win-rate lift of {{ null_lift }} on average across {{ null.n_runs }} runs (positive in
-  {{ null_positive }} of {{ null.n_runs }}). Naive attribution finds an effect that is not there.</p>
+  reported a {{ null_lift }} relative win-rate lift (tool win rate over other win rate, minus 1) on average
+  across {{ null.n_runs }} runs (positive in {{ null_positive }} of {{ null.n_runs }}). Naive attribution finds an effect that is not there.</p>
   <h3>From a CRM export alone</h3>
   <p class="small">Rules recall at 60 days on a SYNTHETIC export: {{ byo_export }} from the stage log alone, against
   {{ byo_full }} with signals and real filings. The advice score cannot run on an export: it has no logged probabilities.</p>

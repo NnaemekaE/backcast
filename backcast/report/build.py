@@ -224,7 +224,7 @@ def view(m: dict) -> dict:
         "advice_takeaway": advice_takeaway,
         "covers": covers(dials),
         "null": ex["null_effect"],
-        "null_lift": signed(ex["null_effect"]["naive_touched_vs_untouched_lift"]),
+        "null_lift": f"{100 * ex['null_effect']['naive_touched_vs_untouched_lift']:+.0f}%",
         "null_positive": ex["null_effect_detail"]["runs_with_positive_lift"],
         "byo_export": rate(byo["export_only_recall_60"]),
         "byo_full": rate(byo["full_rules_recall_60"]),
