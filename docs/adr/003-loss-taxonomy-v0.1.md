@@ -45,8 +45,8 @@ One reason per lost deal. One action per decision.
   recall there is zero by construction; any other policy's recall there comes from flags that
   happened to fire. That is the intended reading: some losses are invisible to the data, and
   a warning score should say so instead of hiding it in an average.
-- Real loss reasons are entered at close, often by the person who lost the deal, and often as
-  free text. The adapter takes an optional reason column and a mapping to these codes; without
+- ASSUMPTION (from common CRM practice, not measured here): real loss reasons are entered at
+  close, often by the person who lost the deal, and often as free text. The adapter takes an optional reason column and a mapping to these codes; without
   one, any flag counts as a warning and the report says so.
 - The lists are short on purpose. Adding a reason or an action changes the score's meaning,
   so a change gets a new version number (v0.2) and a note in this file.

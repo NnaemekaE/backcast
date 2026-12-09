@@ -14,8 +14,9 @@ Counting back from the close date conditions on the future in two ways:
    outcome is about six months away, so even a careful as-of snapshot leaks the deal's
    remaining length.
 2. It only samples deals that lasted at least six months. Short deals, which win or die
-   quickly, never appear. The sample is biased toward long cycles, and long cycles in most
-   pipelines already look different (more pushes, more stalls).
+   quickly, never appear. The sample is biased toward long cycles. ASSUMPTION (not measured
+   on real pipelines here): long cycles already look different, with more pushes and stalls.
+   In the SYNTHETIC ledger this holds by construction.
 
 A live system never has this information. On any Monday, a seller looks at every open deal
 without knowing which ones will close next week and which will drag on.
@@ -48,3 +49,7 @@ outcome; it does not choose decision dates from the outcome.
   many independent observations.
 - This is a refinement of the common "six months before close" framing, not a rejection of
   it: the six-month question is still answerable, as a slice, without biasing the sample.
+- The exported cases (`exports/deal_risk_cases.jsonl`) follow the same rule: each resolved
+  deal contributes one decision Monday drawn uniformly at random (seeded) from its open
+  weeks, never chosen from the outcome. `RESULTS.md` reports how far those dates fall from
+  the outcome, and a test checks that changing an outcome does not move the dates.

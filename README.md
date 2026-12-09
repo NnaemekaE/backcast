@@ -1,9 +1,5 @@
 # backcast
 
-Rewind an enterprise deal to a past Monday, let a policy recommend the next move using only
-what was knowable that morning, and score the recommendation against how the deal ended. The
-project explores problems in GTM decision systems.
-
 ## The decision this supports
 
 Can a next-best-action workflow be held to a bar built from closed deals, and what must be
@@ -12,79 +8,80 @@ logged for that to work?
 A next best action makes two claims: this deal is in trouble, and here is what to do.
 History can grade the first claim (the warning) today, from closed deals. The second claim
 (the advice) cannot be graded from history unless every recommendation was logged with how
-likely it was to be shown. backcast keeps the two scores apart and shows both on one page.
+likely it was to be shown. backcast rewinds each deal to past Mondays, lets a policy
+recommend using only what was knowable that morning, keeps the two scores apart, and shows
+both on one page.
 
 ## The 2-minute artifact
 
-Open `site/index.html` in a browser, straight from disk. No server, no JavaScript, no network.
-It is titled "Backtest scorecard. Deals SYNTHETIC; public events real." and shows:
+`site/index.html`, titled "Backtest scorecard. Deals SYNTHETIC; public events real." It is
+one self-contained file: no server, no JavaScript, no network.
+
+- **To view it without cloning:** open `site/index.html` in the repository on GitHub, choose
+  "Download raw file", and open the download in a browser. GitHub Pages is not enabled yet; a
+  link will go here when it is. No screenshot is committed, so nothing on this page can drift
+  from the numbers.
+- **From a clone:** open `site/index.html` from disk.
+
+It shows:
 
 - **Did it warn in time?** Warning recall on lost or slipped deals and false alarms on won
   deals, 60 days out, split Commit, Best Case, Pipeline, with intervals. Evidence validity
   (every cited fact was public at the decision time).
-- **Can history tell you which advice works?** The confounding dial: the naive estimate, the
-  doubly robust estimate, and the simulator truth as reps act more on deals that were already
-  healthy.
-- **Three deal replay cards:** an early warning, a miss, and a false alarm, each a timeline
-  of what was knowable, what was recommended with its cited filing, what the rep did, and how
-  the deal ended.
+- **Can history tell you which advice works?** The confounding dial (how much more often reps
+  act on deals that are already healthy): the naive estimate, the doubly robust estimate, and
+  the simulator truth. Below it, the null-effect result and what a CRM export alone can grade.
+- **Three deal replay cards (ILLUSTRATIVE):** an early warning, a miss, and a false alarm,
+  chosen by a fixed rule in code. Each has a verdict line, a timeline with the 60-day cutoff,
+  what was knowable, what was recommended with its cited filing, what the rep did, and how the
+  deal ended.
 - **A leakage banner:** future-dated canaries planted and how many reached a policy (must be
-  0), and how many decisions the event-date shortcut would change.
+  0), and what the event-date shortcut would change.
 - **Two boxes:** what this does not prove, and the one logging decision.
 
-The page is rendered from `results/metrics.json` by `make results` (or `make site`).
+The page is rendered from `results/metrics.json` by `make results`. Every number on it is
+also in `RESULTS.md`, and a test re-renders the page and compares bytes.
 
 ## The code
 
-```
-backcast/
-  packages/asofkit/        shared core: EDGAR client, bitemporal store, asof(), canaries
-  backcast/
-    data/                  build and check data/public from SEC EDGAR
-    generator/             SYNTHETIC ledger: accounts, deals, stage log, rep policy, truth
-    snapshot.py            as-of snapshot per (opportunity, t); DuckDB ASOF JOIN
-    policies/              naive.py (a), rules.py (b), llm.py (c)
-    scoring/               warning.py, advice.py (naive, IPS, SNIPS, DR), bootstrap.py
-    leakage/               canaries, event-date ablation, time shuffle, contamination probe
-    llm/client.py          provider-agnostic client behind a JSONL cache
-    adapters/              Salesforce-style CSV export adapter (warning score only)
-    report/                Jinja2 template and inline SVG charts for site/index.html
-    pipeline.py results.py exports.py
-  data/public/             SEC-derived Parquet (real, derived values only)
-  data/SYNTHETIC/          the seeded ledger (every file named SYNTHETIC)
-  exports/                 deal_risk_cases.jsonl, null_effect.json, JSON Schemas
-  docs/adr/                001 calendar sampling, 002 reward horizon, 003 loss taxonomy
-  docs/VERIFICATION.md     what was checked against primary sources
-  site/index.html          the scorecard
-```
-
 ```sh
 uv sync --locked     # Python 3.12, pinned dependencies
-make ci              # lint, format check, tests, offline data checks (no network, no keys)
+make ci              # lint, format, tests, drift, offline data checks, results-check
 make results         # recompute everything; rewrites RESULTS.md, the block below, the site
 ```
+
+The layout and every other command are under [Reproduce](#reproduce).
 
 ## What is real and what is not
 
 | Label | What it covers |
 |---|---|
-| Real (SEC EDGAR) | 8-K item codes and dates, acceptance times, XBRL values, and sec.gov links for 30 US public companies, 2023 to 2025 |
+| Real (SEC EDGAR) | 8-K item codes and dates, acceptance times, XBRL values, and sec.gov links for 30 US public companies: 8-K filings from 2023 to 2025, XBRL periods ending 2022 to 2025 |
 | SYNTHETIC | Every deal, rep, action, signal, and outcome (`DATA_CARD.md`) |
 | MEASURED | Numbers produced by `make results` on the committed data, with the code SHA and seed |
 | ASSUMPTION | Generator parameters and scoring thresholds, each documented where it is set |
 | DRAFT v0.1 | The loss taxonomy and the action list (ADR-003), offered for correction |
-| ILLUSTRATIVE | Example output, such as the replay cards: one deal each, chosen by rule |
+| ILLUSTRATIVE | Example output, such as the replay cards: one deal each, chosen by a fixed rule |
 | NOT A CLAIM | Nothing here describes any vendor's product, data, terms, or methods, or any company's real sales |
 
 Accounts are real companies shown as pseudonyms ("Acct-14, SIC 3674"). The companies did
 nothing in this ledger. Their filings only shift the SYNTHETIC deal hazards at the time each
 filing became public, and a replay card links the real filing behind a flag.
 
+The pseudonyms are reversible by design. `data/SYNTHETIC/accounts_SYNTHETIC.parquet` and
+every exported case carry the real CIK, so the public facts can be re-fetched and checked.
+Masking keeps company names out of the page and the model prompts, not out of the
+repository. Every deal and every outcome next to a pseudonym, including every lost deal, is
+fictional and says nothing about that company.
+
 ## Results
 
 Numbers come only from `make results`. The block below is byte-identical to the block in
-`RESULTS.md` (a test enforces it). LLM-dependent rows read "pending run" until `make llm` is
-run with a key; nothing in them is estimated.
+`RESULTS.md` (a test enforces it), and `make results-check` reruns the pipeline to confirm the
+committed numbers still follow from the code. It opens with plain-English headlines. Terms:
+IPS is inverse propensity scoring, SNIPS is self-normalized IPS, DR is doubly robust, ESS is
+the effective sample size. LLM-dependent rows read "pending run" until `make llm` is run with
+a key; nothing in them is estimated.
 
 <!-- results:start -->
 Generated by `make results` from code at `968823f07cf439f381582ffdcab7a9936ee60298`, seed 20240101, 2026-12-09T01:09:01Z. Model ids: none called (policy (c) and the contamination probe are pending run; make llm would call anthropic claude-opus-5-5).
@@ -279,11 +276,16 @@ Exports: 251 deal risk cases in exports/deal_risk_cases.jsonl (closed_lost:budge
   has a batch path (DuckDB ASOF JOIN) and a single path; tests check they agree.
 - Decision points are every Monday at 09:00 New York time while a deal is open (ADR-001), not
   counted back from the close date.
-- Leakage harness: future-dated canaries are planted in every layer and must never reach
-  features, policy outputs, snapshots, or prompts (a test fails the build). The event-date
-  ablation reruns the pipeline keyed on report dates and counts what changes. The time
-  shuffle moves each account's real events in time and reports recall on the filing-driven
-  reasons again, as a sanity check that timing carries the signal.
+- Leakage harness: future-dated canaries are planted in the four fact layers (8-K items,
+  XBRL facts, the stage log, CRM signals) and must never reach features, policy outputs,
+  snapshots, or prompts (a test fails the build). Policy (a) also reads deal outcomes; a
+  per-decision test reverses every outcome recorded after each decision and requires the
+  decision to stay the same. The event-date ablation reruns the pipeline keyed on report
+  dates and counts what changes.
+- Time shuffle: each account's real 8-K items and revenue status changes move together by
+  one random offset, 100 times, with the deals fixed. A permutation p-value per reason says
+  whether real timing beats the shuffles. With few eligible deals per reason the test has
+  little power; the result prints "inconclusive at this n" unless p is at most 0.05.
 
 **Policies.** (a) Copy what preceded wins: in the deal's cell (stage, sponsor, plan), the
 logged action with the highest win rate among deals already resolved at t. (b) Transparent rules, including absence rules (an officer
@@ -299,19 +301,44 @@ score intervals over deals (each deal is one yes or no). Evidence validity: the 
 cited facts known at t.
 
 **Advice score.** Per-decision reward is a stage advance or win within 30 days with no push
-and no loss (ADR-002). Estimators: naive, IPS, SNIPS, and doubly robust with a cross-fitted
-reward model, each next to the simulator truth, with effective sample size
-`(sum w)^2 / sum w^2`. "inconclusive" prints when that is under 100 or either arm has under
-30 decisions. The dial sweeps confounding at 0, 0.5, and 1. Under uniform-random logging the
-intervals must contain the truth (a test).
+and no loss (ADR-002). Estimators: naive (touched versus untouched), IPS (inverse propensity
+scoring), SNIPS (self-normalized IPS), and DR (doubly robust, with a cross-fitted reward
+model), each next to the simulator truth, with effective sample size `(sum w)^2 / sum w^2`.
+"inconclusive" prints when that is under 100 or either arm has under 30 decisions. The dial
+sweeps confounding at 0, 0.5, and 1. Under uniform-random logging the IPS, SNIPS, and DR
+intervals must contain the truth (a test). The policy value is a one-step estimand: the
+policy's action replaces the rep's at one decision, and reps act as logged afterwards.
 
 ## Reproduce
 
 ```sh
 uv sync --locked
-make results     # offline, from committed data; no API keys
-make ci          # what CI runs
-make data        # optional: refetch SEC EDGAR (network, 2 requests per second, disk cache)
+make results        # offline, from committed data; no API keys (about three minutes)
+make ci             # what CI runs, including results-check
+make results-check  # recompute in memory and compare with the committed numbers
+make data           # optional: refetch SEC EDGAR (network, 2 requests per second, disk cache)
+```
+
+```
+backcast/
+  packages/asofkit/        shared core: EDGAR client, bitemporal store, asof(), canaries
+  backcast/
+    data/                  build and check data/public from SEC EDGAR
+    generator/             SYNTHETIC ledger: accounts, deals, stage log, rep policy, truth
+    snapshot.py            as-of snapshot per (opportunity, t); DuckDB ASOF JOIN
+    policies/              naive.py (a), rules.py (b), llm.py (c)
+    scoring/               warning.py (Wilson intervals), advice.py (naive, IPS, SNIPS, DR)
+    leakage/               canaries, event-date ablation, time shuffle, contamination probe
+    llm/client.py          provider-agnostic client behind a JSONL cache
+    adapters/              Salesforce-style CSV export adapter (warning score only)
+    report/                Jinja2 template and inline SVG charts for site/index.html
+    pipeline.py results.py results_check.py exports.py
+  data/public/             SEC-derived Parquet (real, derived values only)
+  data/SYNTHETIC/          the seeded ledger (every file named SYNTHETIC)
+  exports/                 deal_risk_cases.jsonl, null_effect.json, JSON Schemas
+  docs/adr/                001 calendar sampling, 002 reward horizon, 003 loss taxonomy
+  docs/VERIFICATION.md     what was checked against primary sources
+  site/index.html          the scorecard
 ```
 
 Set `SEC_USER_AGENT` to your own contact before `make data`; the default is generic and
@@ -322,6 +349,7 @@ The pending LLM rows need a paid model call, which this repository never makes o
 ```sh
 ant auth login                      # or set ANTHROPIC_API_KEY
 make llm                            # policy (c) on 300 decisions, then the contamination probe
+                                    # (stops with one line if no credentials are found)
 make results                        # replays the cache; rows change from "pending run"
 ```
 
@@ -341,9 +369,13 @@ Local only; `data/user/` is gitignored and nothing is uploaded. The adapter rebu
 deal's stage log as of every Monday, runs the rules a stage log supports (stalls and
 CloseDate pushes), and prints the warning score by forecast category. It then lists what
 cannot be reconstructed as of t: fields with no history, formula and system fields, and deals
-whose history may be cut off by retention. Map a loss-reason column to the taxonomy with
-`BYO_ARGS="--reason-column Loss_Reason__c --reason-map map.json"`; without one, any flag
-counts as a warning and the report says so.
+whose history may be cut off by retention (the retention window is an unverified
+ASSUMPTION). Outcomes are dated from the first closed history row, so edits saved after the
+close do not move them; IsClosed and IsWon are used when present. Map a loss-reason column to
+the taxonomy with
+`BYO_ARGS="--reason-column Loss_Reason__c --reason-map data/user/map.json --json data/user/report.json"`;
+without one, any flag counts as a warning and the report says so. Keep the map and the
+report under `data/user/` too: they carry labels and counts from your CRM.
 
 The advice score is disabled for exports, with the banner "no logged recommendation
 probabilities". An export records what reps did, not how likely each alternative was, so
@@ -358,10 +390,13 @@ checked against primary sources: `docs/VERIFICATION.md`.
 
 ## Stretch roadmap
 
-- Run policy (c) and the contamination probe, and report the masked-name clean subset.
+- Run policy (c) and the contamination probe. The clean-subset split (accounts the model did
+  not identify) is built and tested, and prints "pending run" until then.
 - Stability of recommendations across reruns (pass^k).
 - A classifier that maps free-text advice into the action taxonomy, with measured agreement.
 - A news layer with its own known time.
 - An MCP server over asofkit with an explicit "unknown as of t" answer.
-- Trajectory-level off-policy evaluation, and a design memo for a randomized holdout on one
-  real team's closed deals.
+- Trajectory-level off-policy evaluation (a policy acting at every decision), and a design
+  memo for a randomized holdout on one real team's closed deals.
+- A Pages deploy of the scorecard, and a screenshot generated by `make results` and covered
+  by the drift check.

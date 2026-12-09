@@ -71,13 +71,15 @@ at 18:10:52 ET on 2023-02-08; its filing date and report date are both 2023-02-0
 
 - **Decision.** `known_at = max(acceptance time, 6:00 a.m. ET on the SEC filing date)`
   (`asofkit.timeutil.public_availability`). For a filing accepted during the business day this
-  is the acceptance time itself, so the spec's rule holds for about 95% of filings. For the
+  is the acceptance time itself, so the first draft of this rule (known_at = acceptance time)
+  holds for about 95% of filings. For the
   rest it moves `known_at` later, never earlier. The raw stamp is kept in
   `data/public/filings.parquet` (`acceptance_datetime_raw`, `accepted_at`).
 - **ASSUMPTION.** The SEC page gives a 6:00 a.m. ET filing time on the next business day and
   says dissemination waits until that day. It does not name the minute of dissemination.
   6:00 a.m. ET is used because that is the stated filing time and EDGAR's opening hour.
-- **Deviation from the spec.** The spec says `known_at` is the acceptance time. This build uses
+- **Change from the first draft.** The first draft of this rule set `known_at` to the
+  acceptance time. This build uses
   the later of acceptance and public availability, because the stated purpose of `known_at`
   is when the public could know the row.
 
@@ -173,8 +175,9 @@ fallback (`make check-data` enforces this).
 - **Found.** Standard field history tracking covers up to 20 fields per object and keeps 18 to
   24 months of history. The paid Field Audit Trail add-on covers more fields (the current
   guide says up to 200 per object; older versions said 60) and keeps archived history until
-  deleted, readable through the API only. The spec assumed 20 fields and 18 to 24 months,
-  which matches the standard feature.
+  deleted, readable through the API only. The original design assumed 20 fields and 18 to 24
+  months, which matches the standard feature. The adapter marks the window as an unverified
+  ASSUMPTION in its code and its printed report.
 - **Code.** The adapter counts deals created more than 18 and 24 months before the export and
   prints them under "history that may be cut off by retention". It cannot tell whether an org
   bought the add-on.
@@ -190,8 +193,9 @@ fallback (`make check-data` enforces this).
   Probability), CreatedDate, and OpportunityId. PrevAmount and PrevCloseDate were added in API
   version 50.0, and rows saved before that release return null for them. A history row is
   written when Amount, Probability, StageName, or CloseDate changes.
-- **Differences from the spec.** The spec lists PrevAmount and PrevCloseDate as part of the
-  stage log without the version caveat. The spec also treats ForecastCategory as tracked; it
+- **Differences from the original design.** The original design listed PrevAmount and
+  PrevCloseDate as part of the stage log without the version caveat. It also treated
+  ForecastCategory as tracked; it
   is stored on each row, but a change to it alone does not appear to write a row.
 - **Code.** The SYNTHETIC ledger writes every column for every row. The adapter fills a blank
   PrevCloseDate or PrevAmount from the same deal's previous history row (saved earlier, so no
