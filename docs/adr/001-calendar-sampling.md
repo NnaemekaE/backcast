@@ -4,9 +4,9 @@ Status: accepted (v0.1)
 
 ## Context
 
-A common way to describe a deal backtest is "rebuild what was known about the account six
-months before the deal closed, and ask what the next move should have been." That framing is
-easy to say and easy to get wrong.
+A deal backtest is often described as rebuilding what was known about an account some months
+before the deal closed, then asking what the next move should have been. That framing is easy
+to say and easy to get wrong.
 
 Counting back from the close date conditions on the future in two ways:
 
@@ -47,8 +47,7 @@ outcome; it does not choose decision dates from the outcome.
 - Weekly sampling weights long deals by their length in the advice score (one decision per
   open week). Intervals are cluster bootstraps over deals, so a long deal does not count as
   many independent observations.
-- This is a refinement of the common "six months before close" framing, not a rejection of
-  it: the six-month question is still answerable, as a slice, without biasing the sample.
+- The six-month question is still answerable, as a slice, without biasing the sample.
 - The exported cases (`exports/deal_risk_cases.jsonl`) follow the same rule: each resolved
   deal contributes one decision Monday drawn uniformly at random (seeded) from its open
   weeks, never chosen from the outcome. `RESULTS.md` reports how far those dates fall from
